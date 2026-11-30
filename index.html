@@ -1,0 +1,2420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f4efe5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#4a3b2f" media="(prefers-color-scheme: dark)">
+<title>Calvin &amp; Hobbes — Comic Archive</title>
+
+<!-- YAML parser for the transcript data (loaded on demand by search / transcript view) -->
+<script src="https://cdn.jsdelivr.net/npm/js-yaml@4.1.0/dist/js-yaml.min.js"></script>
+
+<style>
+:root {
+  color-scheme: light;
+  --paper: #f4efe5;
+  --paper-light: #fffdf8;
+  --glow: #fffaf0;
+  --ink: #302d28;
+  --muted: #777064;
+  --line: #d9d0c1;
+  --accent: #a94d32;
+  --accent-dark: #813923;
+  --accent-text: #a94d32;
+  --hover: #f8e9d9;
+  --hover-line: #c9a48b;
+  --input-bg: #ffffff;
+  --mark-bg: #f6dcae;
+  --mark-ink: #302d28;
+  --shadow: 0 8px 28px #382a1810;
+
+  /* Used by both the CSS and the script that fits the comic to the screen. */
+  --stage-pad: 8px;
+  --frame-pad: 10px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --paper: #4a3b2f;
+    --paper-light: #5a4838;
+    --glow: #64503e;
+    --ink: #f5ede1;
+    --muted: #d0c0aa;
+    --line: #7a634f;
+    --accent: #b95a32;
+    --accent-dark: #d06c40;
+    --accent-text: #f2a578;
+    --hover: #6b5745;
+    --hover-line: #a68a6e;
+    --input-bg: #3f3329;
+    --shadow: 0 8px 28px #00000052;
+  }
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html, body { height: 100%; }
+html { background: var(--paper); }
+
+body {
+  margin: 0;
+  color: var(--ink);
+  background: radial-gradient(ellipse at 15% 0%, var(--glow) 0, transparent 55%), var(--paper);
+  font-family: Georgia, "Times New Roman", serif;
+}
+
+button, input, select { font: inherit; }
+button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+
+button:focus-visible, input:focus-visible, select:focus-visible {
+  outline: 3px solid #c27b55;
+  outline-offset: 3px;
+}
+
+button:disabled { cursor: not-allowed; opacity: .45; }
+
+/* The page always fills the window; the comic stage takes whatever room is left. */
+.page {
+  width: 100%;
+  max-width: 1500px;
+  height: 100vh;
+  height: 100dvh;
+  margin: auto;
+  padding: 10px clamp(12px, 3vw, 30px) 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+}
+
+/* One slim row: title on the left, date and story arc in the middle, search on the right. */
+header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+
+.header-actions { justify-self: end; }
+
+@media (max-width: 760px) {
+  header { grid-template-columns: minmax(0, 1fr) auto; }
+  .comic-heading { grid-column: 1 / -1; grid-row: 2; }
+}
+
+.brand { min-width: 0; justify-self: start; }
+.brand h1 { margin: 0; font-size: clamp(1.3rem, 2.4vw, 2rem); font-weight: normal; letter-spacing: -.045em; }
+.brand p { margin: 3px 0 0; color: var(--muted); font-size: .9rem; }
+
+.header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+button, .button {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--paper-light);
+  color: var(--ink);
+  padding: 9px 13px;
+  transition: background .15s, border-color .15s, transform .15s;
+}
+
+button:hover:not(:disabled) { background: var(--hover); border-color: var(--hover-line); }
+button:active:not(:disabled) { transform: translateY(1px); }
+
+button.primary { color: white; background: var(--accent); border-color: var(--accent); }
+button.primary:hover:not(:disabled) { background: var(--accent-dark); border-color: var(--accent-dark); }
+
+button.tool { padding: 6px 11px; font-size: .92rem; }
+button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent-text); }
+
+.search-toggle { display: inline-flex; align-items: center; gap: 7px; }
+
+main { flex: 1 0 auto; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+
+.comic-heading { text-align: center; padding: 0; min-width: 0; }
+.comic-heading h2 { margin: 0; font-size: clamp(1.05rem, 2.6vw, 1.35rem); font-weight: normal; }
+.comic-heading p { margin: 2px 0 0; color: var(--muted); font-size: .88rem; min-height: 1.2em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/*
+ * The stage is just the room available for the comic. The frame inside it is sized
+ * by script to the comic's own aspect ratio, so the box always hugs the strip.
+ */
+.comic-stage {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 170px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--stage-pad);
+  overflow: hidden;
+}
+
+.comic-frame {
+  flex: none;
+  padding: var(--frame-pad);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: #fffdf9; /* strips are drawn on white, so keep this light in dark mode too */
+  box-shadow: var(--shadow);
+  line-height: 0;
+  transition: opacity .15s;
+}
+
+.comic-frame.loading { opacity: .45; }
+
+#comicImage {
+  display: block;
+  border-radius: 3px;
+  cursor: zoom-in;
+}
+
+#comicMessage {
+  display: none;
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 22px;
+  background: var(--paper);
+  background: color-mix(in srgb, var(--paper) 94%, transparent);
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+#comicMessage.visible { display: flex; }
+
+.message-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 12px; }
+
+/* Transcript panel under the comic */
+.text-box {
+  flex: none;
+  max-height: 26dvh;
+  overflow-y: auto;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--paper-light);
+  font-size: .92rem;
+  line-height: 1.5;
+}
+
+.text-box h3 { margin: 0 0 2px; font-size: .78rem; font-weight: bold; color: var(--accent-text); text-transform: uppercase; letter-spacing: .06em; }
+.text-box p { margin: 0 0 8px; overflow-wrap: anywhere; }
+.text-box p:last-child { margin-bottom: 0; }
+.text-box .muted { color: var(--muted); }
+
+/*
+ * Two groups of buttons. Wide daily strips leave spare height, so the groups stack in two rows;
+ * tall Sunday strips (and small windows) put everything in one row to save height for the comic.
+ * The script switches data-layout between "two" and "one".
+ */
+.control-panel {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.control-panel[data-layout="one"] { flex-direction: row; flex-wrap: wrap; justify-content: center; }
+
+.control-group { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; }
+.control-panel button { min-height: 38px; padding: 6px 11px; font-size: .95rem; }
+.control-panel[data-layout="two"] .control-group:first-child button { min-height: 42px; padding: 8px 16px; font-size: 1rem; }
+
+/* Extra tools menu (save, slideshow, text, magnifier) */
+.tools-menu {
+  position: fixed;
+  z-index: 35;
+  min-width: 220px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper-light);
+  box-shadow: 0 12px 40px #0004;
+}
+
+.tools-menu-title { padding: 2px 6px 6px; font-size: .74rem; font-weight: bold; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-text); }
+.tools-menu button { width: 100%; min-height: 38px; padding: 8px 12px; text-align: left; font-size: .95rem; }
+
+/* Small badges showing which extra tools are on */
+.tool-chips { position: absolute; top: 6px; left: 6px; z-index: 3; display: flex; flex-wrap: wrap; gap: 6px; max-width: calc(100% - 12px); }
+button.tool-chip {
+  min-height: 0;
+  padding: 2px 10px;
+  border-color: var(--accent);
+  border-radius: 999px;
+  color: var(--accent-text);
+  font-size: .8rem;
+  box-shadow: 0 2px 8px #0003;
+}
+
+/* Search / jump pop-up */
+.search-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  align-items: flex-start;
+  justify-content: center;
+  padding: min(8vh, 60px) 12px 16px;
+  overflow-y: auto;
+  background: #201b16a6;
+  backdrop-filter: blur(3px);
+}
+
+.search-overlay.open { display: flex; }
+
+.search-panel {
+  width: min(650px, 100%);
+  max-height: 88vh;
+  max-height: 88dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: var(--paper-light);
+  box-shadow: 0 20px 80px #0003;
+}
+
+.search-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.search-panel-header h2 { margin: 0; font-size: 1.3rem; font-weight: normal; }
+.close-search { min-width: 40px; padding: 7px 10px; font-size: 1.2rem; }
+
+.jump-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.jump-row label { display: grid; gap: 5px; font-size: .8rem; color: var(--muted); }
+
+.jump-row input[type="date"] {
+  min-height: 40px;
+  padding: 7px 8px;
+  color: var(--ink);
+  background: var(--input-bg);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+
+.jump-row button { min-height: 40px; }
+
+.search-form { display: grid; gap: 11px; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.search-query-row { display: flex; gap: 8px; }
+
+.search-query-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--input-bg);
+  color: var(--ink);
+}
+
+.search-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+.search-options label { display: grid; gap: 5px; font-size: .8rem; color: var(--muted); }
+
+.search-options select {
+  width: 100%;
+  min-width: 0;
+  padding: 9px 7px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--input-bg);
+  color: var(--ink);
+  font-size: .9rem;
+}
+
+.search-status { padding: 11px 18px 0; color: var(--muted); font-size: .86rem; }
+
+.search-results { overflow-y: auto; overscroll-behavior: contain; padding: 10px 12px 14px; min-height: 40px; }
+
+.result-item {
+  width: 100%;
+  display: block;
+  padding: 12px;
+  margin: 0 0 7px;
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 10px;
+}
+
+.result-item:hover { background: var(--hover); border-color: var(--line); }
+
+.result-date { display: block; margin-bottom: 5px; color: var(--accent-text); font-size: .85rem; font-weight: bold; }
+.result-excerpt { display: block; font-size: .95rem; line-height: 1.45; overflow-wrap: anywhere; }
+.result-excerpt mark { background: var(--mark-bg); color: var(--mark-ink); border-radius: 3px; padding: 0 1px; }
+
+.result-tags { display: block; margin-top: 6px; color: var(--muted); font-family: Arial, sans-serif; font-size: .72rem; }
+
+.fav-row { display: flex; align-items: flex-start; gap: 6px; margin-bottom: 7px; }
+.fav-row .result-item { margin: 0; flex: 1; }
+.fav-row .mini { margin-top: 8px; padding: 5px 9px; font-size: .8rem; }
+
+.empty-results { padding: 20px 8px; text-align: center; color: var(--muted); line-height: 1.5; }
+
+/* Keyboard shortcuts popup */
+button.link-button {
+  min-height: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent-text);
+  font: inherit;
+  text-decoration: underline;
+}
+button.link-button:hover:not(:disabled) { background: none; }
+
+.help-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: min(8vh, 60px) 12px 16px;
+  overflow-y: auto;
+  background: #201b16a6;
+  backdrop-filter: blur(3px);
+}
+
+.help-panel {
+  width: min(560px, 100%);
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: var(--paper-light);
+  box-shadow: 0 20px 80px #0003;
+  overflow: hidden;
+}
+
+.help-body { padding: 4px 18px 16px; }
+.help-body h3 { margin: 14px 0 8px; font-size: .78rem; font-weight: bold; color: var(--accent-text); text-transform: uppercase; letter-spacing: .06em; }
+
+.shortcut-list {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 16px;
+  align-items: center;
+  margin: 0;
+}
+.shortcut-list dt { display: flex; flex-wrap: wrap; gap: 4px; white-space: nowrap; }
+.shortcut-list dd { margin: 0; }
+
+kbd {
+  display: inline-block;
+  min-width: 1.7em;
+  padding: 2px 7px;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: var(--input-bg);
+  color: var(--ink);
+  font: .85rem ui-monospace, Menlo, Consolas, monospace;
+  text-align: center;
+}
+
+.help-note { margin: 14px 0 0; font-size: .85rem; color: var(--muted); line-height: 1.5; }
+
+/* Story arc dropdown, backup tools */
+.jump-row .arc-field { flex: 1 1 100%; }
+.jump-row select {
+  width: 100%;
+  min-height: 40px;
+  padding: 7px 8px;
+  color: var(--ink);
+  background: var(--input-bg);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+
+.backup { margin-top: 12px; font-size: .88rem; color: var(--muted); }
+.backup summary { cursor: pointer; }
+.backup p { margin: 8px 0; }
+.backup textarea {
+  width: 100%;
+  margin-bottom: 6px;
+  padding: 8px;
+  color: var(--ink);
+  background: var(--input-bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+  font-size: .85rem;
+  resize: vertical;
+}
+
+/* Magnifier lens */
+.magnifier {
+  position: fixed;
+  z-index: 25;
+  width: 200px;
+  height: 200px;
+  border-radius: 50%;
+  border: 3px solid var(--accent);
+  box-shadow: 0 6px 24px #0006, inset 0 0 0 2px #ffffffaa;
+  background-color: #fffdf9;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+
+.comic-frame.magnify-on { touch-action: none; }
+.comic-frame.magnify-on #comicImage { cursor: none; }
+
+@media (max-width: 600px) {
+  .magnifier { width: 150px; height: 150px; }
+}
+
+/* Enlarged view */
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  padding: 12px;
+  overflow: auto;
+  background: #000000e6;
+}
+
+.lightbox img {
+  flex: none;
+  display: block;
+  margin: auto; /* centres small images but never clips large ones */
+  background: #fffdf9;
+  border-radius: 6px;
+  cursor: zoom-in;
+}
+
+.lightbox.zoomed img { cursor: zoom-out; }
+
+.lightbox-close {
+  position: fixed;
+  top: 10px;
+  right: 12px;
+  z-index: 31;
+  font-size: 1.2rem;
+  padding: 6px 12px;
+}
+
+.lightbox-nav {
+  position: fixed;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 31;
+  font-size: 1.5rem;
+  line-height: 1;
+  padding: 12px 15px;
+  opacity: .88;
+}
+.lightbox-prev { left: 10px; }
+.lightbox-next { right: 10px; }
+
+.lightbox-caption {
+  position: fixed;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 31;
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: #000000b3;
+  color: #fff;
+  font-size: .9rem;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+footer {
+  flex: none;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  color: var(--muted);
+  font-size: .74rem;
+}
+
+footer a { color: var(--accent-text); }
+
+@media (max-height: 860px) {
+  :root { --stage-pad: 4px; --frame-pad: 8px; }
+  .brand p { display: none; }
+}
+
+@media (max-width: 600px) {
+  :root { --stage-pad: 4px; --frame-pad: 6px; }
+  .page { padding: 12px 10px 10px; gap: 8px; }
+  header { align-items: flex-start; }
+  .brand p { font-size: .8rem; }
+  .header-actions { gap: 6px; }
+  .header-actions button { padding: 8px 10px; }
+  .control-panel { gap: 5px; }
+  .control-panel button { padding: 7px 9px; min-height: 38px; font-size: .9rem; }
+  .search-options { grid-template-columns: 1fr; }
+  .search-panel { max-height: 92vh; max-height: 92dvh; }
+  .search-form, .jump-row { padding: 12px; }
+  .search-panel-header { padding: 12px; }
+  footer { justify-content: center; text-align: center; }
+}
+
+@media (max-height: 650px) and (min-width: 601px) {
+  .page { padding-top: 8px; padding-bottom: 8px; gap: 6px; }
+  .brand h1 { font-size: 1.5rem; }
+  .brand p { display: none; }
+  .comic-heading h2 { font-size: 1.05rem; }
+  .control-panel button { min-height: 34px; padding: 5px 10px; }
+  footer { padding-top: 5px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; }
+}
+</style>
+</head>
+
+<body>
+<div class="page">
+  <header>
+    <div class="brand">
+      <h1>Calvin &amp; Hobbes</h1>
+      <p>A little comic archive</p>
+    </div>
+
+    <div class="comic-heading">
+      <h2 id="dateHeading">Loading comic…</h2>
+      <p id="comicStatus">Getting the comic ready</p>
+    </div>
+
+    <div class="header-actions">
+      <button id="searchToggle" class="search-toggle primary" type="button"
+              aria-haspopup="dialog" aria-expanded="false" title="Search, jump to a date, or see favorites (F)">
+        <span aria-hidden="true">⌕</span> Search &amp; jump
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <section class="comic-stage" id="comicStage" aria-label="Comic strip">
+      <div class="comic-frame" id="comicFrame" hidden>
+        <img id="comicImage" alt="Calvin and Hobbes comic strip" referrerpolicy="no-referrer"
+             title="Click to enlarge">
+      </div>
+      <div class="tool-chips" id="toolChips"></div>
+      <div id="comicMessage" role="status" aria-live="polite"></div>
+    </section>
+
+    <section class="text-box" id="textBox" aria-label="Transcript and description" hidden>
+      <div id="textBody"></div>
+    </section>
+
+    <div class="control-panel" id="controlPanel" data-layout="two">
+      <nav class="control-group" aria-label="Comic navigation">
+        <button id="previousButton" type="button" title="Previous day (Left arrow)">← Previous</button>
+        <button id="nextButton" type="button" title="Next day (Right arrow)">Next →</button>
+        <button id="randomButton" type="button" title="Random strip (R)">Random</button>
+        <button id="homeButton" type="button" title="Back to the strip shown when the page opened (H)">Today’s strip</button>
+      </nav>
+
+      <div class="control-group" role="group" aria-label="More controls">
+        <button id="prevArcButton" class="tool" type="button" title="Start of this story arc, or the one before it ([)">◀ Arc</button>
+        <button id="nextArcButton" class="tool" type="button" title="Start of the next story arc (])">Arc ▶</button>
+        <button id="enlargeButton" class="tool" type="button" title="Enlarge (or click the strip)">Enlarge</button>
+        <button id="toolsButton" class="tool" type="button" aria-haspopup="true" aria-expanded="false" title="Save, slideshow, text and magnifier">⚙ Tools</button>
+        <button id="linkButton" class="tool" type="button" title="Copy a link to this strip" hidden>🔗 Copy link</button>
+      </div>
+    </div>
+
+    <div class="tools-menu" id="toolsMenu" role="group" aria-label="Extra tools" hidden>
+      <div class="tools-menu-title">Extra tools</div>
+      <button id="favoriteButton" type="button" aria-pressed="false" title="Save this strip to your favorites (S)">☆ Save</button>
+      <button id="playButton" type="button" aria-pressed="false" title="Slideshow: next day every few seconds (P)">▶ Play</button>
+      <button id="textButton" type="button" aria-pressed="false" title="Show the dialogue and description (T)">Text</button>
+      <button id="magnifyButton" type="button" aria-pressed="false" title="Magnifier: hover or drag over the strip to enlarge a spot. Scroll or +/− changes the zoom (M)">🔍 Magnifier</button>
+    </div>
+  </main>
+
+  <footer>
+    <button id="helpButton" class="link-button" type="button" title="Keyboard shortcuts (press ?)">⌨ Keyboard shortcuts (?)</button>
+    <span>Calvin and Hobbes © Bill Watterson. Shown here for personal enjoyment.</span>
+    <span>
+      <a href="https://github.com/braxtonhall/find-calvin-and-hobbes" target="_blank" rel="noopener noreferrer">Transcripts &amp; story arcs</a> ·
+      <a href="https://calvinandhobbes.fandom.com/wiki/Story_arcs" target="_blank" rel="noopener noreferrer">Backup arc list</a> (CC BY-SA)
+    </span>
+  </footer>
+</div>
+
+<!-- Search / jump panel stays out of the way until opened -->
+<div class="search-overlay" id="searchOverlay">
+  <section class="search-panel" role="dialog" aria-modal="true" aria-labelledby="searchTitle">
+    <div class="search-panel-header">
+      <h2 id="searchTitle">Find a comic</h2>
+      <button id="closeSearch" class="close-search" type="button" aria-label="Close">×</button>
+    </div>
+
+    <div class="jump-row">
+      <label>
+        Jump to a date (Nov 18, 1985 – Dec 31, 1995)
+        <input id="datePicker" type="date" min="1985-11-18" max="1995-12-31">
+      </label>
+      <button id="randomSundayButton" type="button" title="A random Sunday strip">Random Sunday</button>
+      <button id="favoritesButton" type="button">★ Favorites (0)</button>
+      <label class="arc-field">
+        Story arc
+        <select id="arcSelect"><option value="">Choose a story arc to jump to where it starts…</option></select>
+      </label>
+    </div>
+
+    <form id="searchForm" class="search-form">
+      <div class="search-query-row">
+        <input id="searchInput" type="search" placeholder="Search: try “snow”, “school”, or “dinner”…"
+               autocomplete="off" required>
+        <button class="primary" type="submit">Search</button>
+      </div>
+
+      <div class="search-options">
+        <label>
+          Search in
+          <select id="searchField">
+            <option value="both">Dialogue + description</option>
+            <option value="transcript">Dialogue only</option>
+            <option value="description">Description only</option>
+          </select>
+        </label>
+
+        <label>
+          Year
+          <select id="searchYear"><option value="all">All years</option></select>
+        </label>
+
+        <label>
+          Character
+          <select id="searchCharacter"><option value="all">Any character</option></select>
+        </label>
+      </div>
+    </form>
+
+    <div id="searchStatus" class="search-status" aria-live="polite">
+      Pick a date above, or enter a word or phrase to search the archive.
+    </div>
+    <div id="searchResults" class="search-results"></div>
+  </section>
+</div>
+
+<!-- Keyboard shortcuts -->
+<div class="help-overlay" id="helpOverlay" hidden>
+  <section class="help-panel" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+    <div class="search-panel-header">
+      <h2 id="helpTitle">Keyboard shortcuts</h2>
+      <button id="closeHelp" class="close-search" type="button" aria-label="Close">×</button>
+    </div>
+
+    <div class="help-body">
+      <h3>Browsing</h3>
+      <dl class="shortcut-list">
+        <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Previous / next day</dd>
+        <dt><kbd>Shift</kbd> + <kbd>←</kbd> <kbd>→</kbd></dt><dd>Back / forward one week</dd>
+        <dt><kbd>PgUp</kbd> <kbd>PgDn</kbd></dt><dd>Back / forward one month</dd>
+        <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Start of the previous / next story arc</dd>
+        <dt><kbd>R</kbd></dt><dd>Random strip</dd>
+        <dt><kbd>H</kbd></dt><dd>Back to today’s strip</dd>
+        <dt><kbd>F</kbd></dt><dd>Search &amp; jump (dates, story arcs, favorites)</dd>
+      </dl>
+
+      <h3>Tools</h3>
+      <dl class="shortcut-list">
+        <dt><kbd>S</kbd></dt><dd>Save or unsave this strip</dd>
+        <dt><kbd>T</kbd></dt><dd>Show or hide the dialogue text</dd>
+        <dt><kbd>P</kbd> or <kbd>Space</kbd></dt><dd>Play or pause the slideshow</dd>
+        <dt><kbd>M</kbd></dt><dd>Magnifier on or off</dd>
+        <dt><kbd>+</kbd> <kbd>−</kbd></dt><dd>Magnifier zoom (or scroll over the strip)</dd>
+        <dt><kbd>Esc</kbd></dt><dd>Close a window, or turn the magnifier off</dd>
+        <dt><kbd>?</kbd></dt><dd>Show or hide this list</dd>
+      </dl>
+
+      <p class="help-note">Click the strip to enlarge it; the arrow keys still change the day while it’s enlarged. On a touch screen, swipe left or right to change the day.</p>
+    </div>
+  </section>
+</div>
+
+<!-- Magnifier lens -->
+<div class="magnifier" id="magnifier" aria-hidden="true" hidden></div>
+
+<!-- Enlarged strip -->
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Enlarged comic" hidden>
+  <button id="lightboxClose" class="lightbox-close" type="button" aria-label="Close enlarged view">×</button>
+  <button id="lightboxPrev" class="lightbox-nav lightbox-prev" type="button" aria-label="Previous day">←</button>
+  <button id="lightboxNext" class="lightbox-nav lightbox-next" type="button" aria-label="Next day">→</button>
+  <img id="lightboxImage" alt="">
+  <div id="lightboxCaption" class="lightbox-caption" aria-hidden="true"></div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  /* ================= SETTINGS ================= */
+
+  const MIN_DATE = "1985-11-18";
+  const MAX_DATE = "1995-12-31";
+
+  // Strip images. Tried in order; add more mirrors here and they become extra fallbacks.
+  const IMAGE_SOURCES = [
+    date => `https://raw.githubusercontent.com/Positron11/watterson/master/Comic/${date.replaceAll("-", "")}.gif`,
+    date => `https://positron11.github.io/watterson/Comic/${date.replaceAll("-", "")}.gif`
+  ];
+
+  // Transcript data: one YAML file per year (1985.yaml, 1986.yaml, ...), keyed by date ("19851118"),
+  // each entry holding transcript, description and characters. The repository moved these files once,
+  // so folders are tried in order and the first one that works is remembered.
+  const REPO_RAW = "https://raw.githubusercontent.com/braxtonhall/find-calvin-and-hobbes/main/";
+  const DATA_ROOTS = [
+    REPO_RAW + "comics/",                    // current layout
+    REPO_RAW + "calvin-and-hobbes/comics/"   // earlier layout
+  ];
+
+  // Official story arcs: { arcid: { description, dates: ["YYYYMMDD", ...] } }.
+  // If this can't be loaded, the built-in list further down is used instead.
+  const ARCS_URL = REPO_RAW + "arcs.yaml";
+
+  const SLIDE_MS = 8000;        // slideshow: time per strip
+  const MAX_UPSCALE = 3;        // how far small images may be enlarged to fill the screen
+  const LIGHTBOX_MAX_UPSCALE = 4;
+  const FAVORITES_KEY = "ch-archive-favorites";
+
+  /* ================= ELEMENTS ================= */
+
+  const $ = id => document.getElementById(id);
+
+  const image = $("comicImage");
+  const frame = $("comicFrame");
+  const comicMessage = $("comicMessage");
+  const comicStage = $("comicStage");
+  const dateHeading = $("dateHeading");
+  const comicStatus = $("comicStatus");
+  const textBox = $("textBox");
+  const textBody = $("textBody");
+
+  const previousButton = $("previousButton");
+  const nextButton = $("nextButton");
+  const homeButton = $("homeButton");
+  const favoriteButton = $("favoriteButton");
+  const playButton = $("playButton");
+  const textButton = $("textButton");
+  const prevArcButton = $("prevArcButton");
+  const nextArcButton = $("nextArcButton");
+
+  const searchOverlay = $("searchOverlay");
+  const searchToggle = $("searchToggle");
+  const searchInput = $("searchInput");
+  const searchField = $("searchField");
+  const searchYear = $("searchYear");
+  const searchCharacter = $("searchCharacter");
+  const searchStatus = $("searchStatus");
+  const searchResults = $("searchResults");
+  const datePicker = $("datePicker");
+  const favoritesButton = $("favoritesButton");
+  const arcSelect = $("arcSelect");
+  const magnifyButton = $("magnifyButton");
+  const linkButton = $("linkButton");
+  const magnifier = $("magnifier");
+
+  const lightbox = $("lightbox");
+  const lightboxImage = $("lightboxImage");
+  const lightboxPrev = $("lightboxPrev");
+  const lightboxNext = $("lightboxNext");
+  const lightboxCaption = $("lightboxCaption");
+  const helpOverlay = $("helpOverlay");
+  const helpButton = $("helpButton");
+  const toolsButton = $("toolsButton");
+  const toolsMenu = $("toolsMenu");
+  const controlPanel = $("controlPanel");
+  const toolChips = $("toolChips");
+
+  let currentDate = MIN_DATE;
+  let homeDate = MIN_DATE;       // the strip shown when the page opened
+  let currentLoadToken = 0;
+  let searchToken = 0;
+  let lastFocusedElement = null;
+  let charactersPopulated = false;
+  let favoritesShown = false;
+  let natW = 0;                  // natural size of the strip on screen
+  let natH = 0;
+
+  // Year filter options.
+  for (let year = 1985; year <= 1995; year++) {
+    const option = document.createElement("option");
+    option.value = option.textContent = String(year);
+    searchYear.appendChild(option);
+  }
+
+  /* ================= DATE HELPERS ================= */
+
+  const pad = n => String(n).padStart(2, "0");
+
+  function toDateString(date) {
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  }
+
+  // Local date at noon, so time zones and DST can never shift the day.
+  function parseDate(dateString) {
+    const [year, month, day] = dateString.split("-").map(Number);
+    return new Date(year, month - 1, day, 12, 0, 0);
+  }
+
+  function isValidArchiveDate(value) {
+    return /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+           toDateString(parseDate(value)) === value &&
+           value >= MIN_DATE && value <= MAX_DATE;
+  }
+
+  function clampDate(dateString) {
+    if (dateString < MIN_DATE) return MIN_DATE;
+    if (dateString > MAX_DATE) return MAX_DATE;
+    return dateString;
+  }
+
+  function formatDate(dateString) {
+    return parseDate(dateString).toLocaleDateString(undefined, {
+      weekday: "long", year: "numeric", month: "long", day: "numeric"
+    });
+  }
+
+  function addDays(dateString, amount) {
+    const date = parseDate(dateString);
+    date.setDate(date.getDate() + amount);
+    return toDateString(date);
+  }
+
+  // Same day-of-month, `amount` months away (Jan 31 + 1 month = Feb 28/29, not March).
+  function addMonths(dateString, amount) {
+    const date = parseDate(dateString);
+    const day = date.getDate();
+    date.setDate(1);
+    date.setMonth(date.getMonth() + amount);
+    const daysInMonth = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+    date.setDate(Math.min(day, daysInMonth));
+    return toDateString(date);
+  }
+
+  // Every archive date that falls on the given month/day (0-based month).
+  function sameDayDates(month, day) {
+    const dates = [];
+    for (let year = 1985; year <= 1995; year++) {
+      const candidate = toDateString(new Date(year, month, day, 12));
+      if (candidate.slice(5) === `${pad(month + 1)}-${pad(day)}` && candidate >= MIN_DATE && candidate <= MAX_DATE) {
+        dates.push(candidate);
+      }
+    }
+    return dates;
+  }
+
+  function randomArchiveDate() {
+    const start = parseDate(MIN_DATE).getTime();
+    const end = parseDate(MAX_DATE).getTime();
+    return toDateString(new Date(start + Math.random() * (end - start)));
+  }
+
+  function randomSunday() {
+    for (let i = 0; i < 200; i++) {
+      const date = randomArchiveDate();
+      if (parseDate(date).getDay() === 0) return date;
+    }
+    return MIN_DATE;
+  }
+
+  // A stable "strip of the day": prefer the same month, day, AND weekday.
+  // The rotation is based on the archive's beginning, not a hard-coded current year.
+  // Archive matches stay oldest-to-newest and advance once per matching recurrence.
+  function stripOfTheDay() {
+    const now = new Date();
+    const month = now.getMonth();
+    const day = now.getDate();
+    const weekday = now.getDay();
+
+    const exactDateOptions = sameDayDates(month, day);
+    const weekdayOptions = exactDateOptions.filter(date => parseDate(date).getDay() === weekday);
+    let options;
+    let countWeekdayOccurrences = false;
+
+    if (weekdayOptions.length) {
+      options = weekdayOptions;
+      countWeekdayOccurrences = true;
+    } else if (exactDateOptions.length) {
+      // Keep the real month/day when the archive has it, even if its weekday differs.
+      // This is especially important for February 29: use a Feb 29 strip on leap day.
+      options = exactDateOptions;
+    } else {
+      // If the archive has no strip for this date, use February 28 as a fallback.
+      options = sameDayDates(1, 28).filter(date => parseDate(date).getDay() === weekday);
+      if (options.length) {
+        countWeekdayOccurrences = true;
+      } else {
+        options = sameDayDates(1, 28);
+      }
+    }
+
+    if (!options.length) return MIN_DATE;
+
+    // Count matching occurrences from the archive's first year onward. This gives
+    // the cycle a natural offset without anchoring it to a particular modern year.
+    // For October 26 Mondays, this makes 2026 select 1987 and the next Monday recurrence, 2037, select 1992.
+    let occurrenceCount = 0;
+    for (let year = 1985; year <= now.getFullYear(); year++) {
+      const candidate = new Date(year, month, day, 12);
+      const isExactDate = candidate.getMonth() === month && candidate.getDate() === day;
+      if (!isExactDate) continue;
+      if (countWeekdayOccurrences && candidate.getDay() !== weekday) continue;
+      occurrenceCount++;
+    }
+
+    // If a fallback date was needed, count its own occurrences instead.
+    if (occurrenceCount === 0) occurrenceCount = 1;
+    return options[(occurrenceCount - 1) % options.length];
+  }
+
+  /* ================= STORAGE (favorites) ================= */
+
+  // Favorites are kept in localStorage. Some embedded frames block that, so a small cookie is tried next;
+  // if both are blocked, favorites last only until the page is closed.
+  const localStore = (() => {
+    try {
+      const probe = "__ch_probe__";
+      window.localStorage.setItem(probe, probe);
+      window.localStorage.removeItem(probe);
+      return window.localStorage;
+    } catch (error) {
+      return null;
+    }
+  })();
+
+  const COOKIE_ATTRS = "; path=/; SameSite=None; Secure";
+
+  function cookiesWork() {
+    try {
+      document.cookie = "ch_probe=1; max-age=60" + COOKIE_ATTRS;
+      const ok = document.cookie.includes("ch_probe=1");
+      document.cookie = "ch_probe=; max-age=0" + COOKIE_ATTRS;
+      return ok;
+    } catch (error) {
+      return false;
+    }
+  }
+
+  const cookieStore = localStore ? false : cookiesWork();
+  const storageKind = localStore ? "browser" : cookieStore ? "cookie" : "none";
+
+  // Cookie form is compact (YYMMDD, all in the 1900s) so a few hundred favorites fit.
+  const toCookieDate = date => date.slice(2).replace(/-/g, "");
+  const fromCookieDate = text => `19${text.slice(0, 2)}-${text.slice(2, 4)}-${text.slice(4, 6)}`;
+
+  function loadFavorites() {
+    try {
+      let list = [];
+      if (localStore) {
+        list = JSON.parse(localStore.getItem(FAVORITES_KEY) || "[]");
+      } else if (cookieStore) {
+        const match = document.cookie.match(/(?:^|;\s*)ch_favs=([^;]*)/);
+        list = match && match[1] ? match[1].split(".").filter(part => /^\d{6}$/.test(part)).map(fromCookieDate) : [];
+      }
+      return Array.isArray(list) ? [...new Set(list.filter(isValidArchiveDate))].sort() : [];
+    } catch (error) {
+      return [];
+    }
+  }
+
+  let favorites = loadFavorites();
+
+  function saveFavorites() {
+    try {
+      if (localStore) {
+        localStore.setItem(FAVORITES_KEY, JSON.stringify(favorites));
+      } else if (cookieStore) {
+        document.cookie = `ch_favs=${favorites.map(toCookieDate).join(".")}; max-age=31536000${COOKIE_ATTRS}`;
+      }
+    } catch (error) { /* ignore */ }
+  }
+
+  function isFavorite(date) {
+    return favorites.includes(date);
+  }
+
+  function toggleFavorite(date = currentDate) {
+    favorites = isFavorite(date) ? favorites.filter(d => d !== date) : [...favorites, date].sort();
+    saveFavorites();
+    updateFavoriteUI();
+    if (favoritesShown) renderFavorites();
+  }
+
+  function updateFavoriteUI() {
+    const saved = isFavorite(currentDate);
+    favoriteButton.textContent = saved ? "★ Saved" : "☆ Save";
+    favoriteButton.setAttribute("aria-pressed", String(saved));
+    favoritesButton.textContent = `★ Favorites (${favorites.length})`;
+    updateToolChips();
+  }
+
+  /* ================= FITTING THE COMIC TO THE SCREEN ================= */
+
+  const cssPx = name => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)) || 0;
+
+  // Largest size that fits (box × box), keeping the strip's proportions.
+  function fitSize(boxW, boxH, w, h, maxScale) {
+    if (boxW <= 0 || boxH <= 0 || !w || !h) return null;
+    const scale = Math.min(boxW / w, boxH / h, maxScale);
+    return { width: Math.max(1, Math.floor(w * scale)), height: Math.max(1, Math.floor(h * scale)), scale };
+  }
+
+  // Sizes the picture to the stage, and the frame hugs it, so the box always matches the strip's shape.
+  function fitComic() {
+    if (!natW || frame.hidden) return;
+    const stagePad = cssPx("--stage-pad");
+    const chrome = 2 * (cssPx("--frame-pad") + 1); // padding + 1px border on both sides
+    const size = fitSize(
+      comicStage.clientWidth - 2 * stagePad - chrome,
+      comicStage.clientHeight - 2 * stagePad - chrome,
+      natW, natH, MAX_UPSCALE
+    );
+    if (!size) return;
+    image.style.width = size.width + "px";
+    image.style.height = size.height + "px";
+  }
+
+  if (typeof ResizeObserver === "function") new ResizeObserver(fitComic).observe(comicStage);
+  window.addEventListener("resize", () => { fitComic(); fitLightbox(); updateControlLayout(); closeToolsMenu(); });
+  window.addEventListener("orientationchange", () => setTimeout(() => { fitComic(); fitLightbox(); updateControlLayout(); }, 200));
+
+  /* ================= COMIC DISPLAY ================= */
+
+  function showMessage(text, actions) {
+    comicMessage.replaceChildren();
+
+    const line = document.createElement("div");
+    line.textContent = text;
+    comicMessage.appendChild(line);
+
+    if (actions && actions.length) {
+      const row = document.createElement("div");
+      row.className = "message-actions";
+      for (const [label, handler] of actions) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = label;
+        button.addEventListener("click", handler);
+        row.appendChild(button);
+      }
+      comicMessage.appendChild(row);
+    }
+
+    comicMessage.classList.add("visible");
+  }
+
+  function hideMessage() {
+    comicMessage.classList.remove("visible");
+    comicMessage.replaceChildren();
+  }
+
+  function updateNavigation() {
+    previousButton.disabled = currentDate <= MIN_DATE;
+    nextButton.disabled = currentDate >= MAX_DATE;
+    homeButton.disabled = currentDate === homeDate;
+    lightboxPrev.disabled = currentDate <= MIN_DATE;
+    lightboxNext.disabled = currentDate >= MAX_DATE;
+    lightboxCaption.textContent = formatDate(currentDate);
+    prevArcButton.disabled = !ARCS.some(arc => arc.start < currentDate);
+    nextArcButton.disabled = !ARCS.some(arc => arc.start > currentDate);
+    dateHeading.textContent = formatDate(currentDate);
+    updateFavoriteUI();
+  }
+
+  // Keeps the address bar in step with the strip. Embedded frames often forbid this, so it can never break loading.
+  let urlWorks = false;
+
+  function updateHash() {
+    urlWorks = false;
+    try {
+      history.replaceState(null, "", "#" + currentDate);
+      urlWorks = true;
+    } catch (error) {
+      try {
+        location.replace("#" + currentDate);
+        urlWorks = true;
+      } catch (error2) { /* ignore */ }
+    }
+    updateLinkButton();
+  }
+
+  // A shareable link only makes sense when the page lives at its own real address (not a temporary embed frame).
+  function isLinkable() {
+    return urlWorks && /^https?:$/.test(location.protocol) &&
+           !/(googleusercontent\.com|usercontent\.goog)$/i.test(location.hostname);
+  }
+
+  function updateLinkButton() {
+    linkButton.hidden = !isLinkable();
+  }
+
+  let statusTimer = null;
+
+  // Official arcs list their exact strips; the built-in list only has a start and end date.
+  function arcsFor(date) {
+    return ARCS.filter(arc => (arc.dateSet ? arc.dateSet.has(date) : date >= arc.start && date <= arc.end));
+  }
+
+  function arcLabel(arc) {
+    if (!arc.dates) return arc.title;
+    return `${arc.title} (strip ${arc.dates.indexOf(currentDate) + 1} of ${arc.dates.length})`;
+  }
+
+  function showArcStatus() {
+    const arcs = arcsFor(currentDate);
+    comicStatus.textContent = arcs.length ? "Story arc: " + arcs.map(arcLabel).join(" · ") : "";
+  }
+
+  function flashStatus(text) {
+    clearTimeout(statusTimer);
+    comicStatus.textContent = text;
+    statusTimer = setTimeout(showArcStatus, 4000);
+  }
+
+  async function copyLink() {
+    const url = location.href.split("#")[0] + "#" + currentDate;
+    try {
+      await navigator.clipboard.writeText(url);
+      flashStatus("Link copied.");
+      return;
+    } catch (error) { /* try the older way */ }
+
+    try {
+      const box = document.createElement("textarea");
+      box.value = url;
+      box.style.position = "fixed";
+      box.style.opacity = "0";
+      document.body.appendChild(box);
+      box.select();
+      const ok = document.execCommand("copy");
+      box.remove();
+      if (ok) { flashStatus("Link copied."); return; }
+    } catch (error) { /* fall through */ }
+
+    flashStatus("Couldn’t copy automatically. The link is: " + url);
+  }
+
+  function loadComic(dateString) {
+    currentDate = clampDate(dateString);
+    const token = ++currentLoadToken;
+
+    updateNavigation();
+    updateHash();
+    refreshDetails();
+    restartSlideshowTimer();
+
+    clearTimeout(statusTimer);
+    hideLens();
+    comicStatus.textContent = "Loading comic…";
+
+    // Keep the previous strip on screen (dimmed) while the next one loads.
+    if (frame.hidden) {
+      showMessage("Loading comic…");
+    } else {
+      hideMessage();
+      frame.classList.add("loading");
+    }
+
+    tryImageSource(token, 0);
+  }
+
+  function tryImageSource(token, index) {
+    if (token !== currentLoadToken) return;
+
+    if (index >= IMAGE_SOURCES.length) {
+      comicStatus.textContent = "Couldn’t load this comic";
+      frame.classList.remove("loading");
+      showMessage("No image could be found for this date. It may be missing from the archive, or your connection may be offline.", [
+        ["← Previous day", () => moveDays(-1)],
+        ["Try again", () => loadComic(currentDate)],
+        ["Next day →", () => moveDays(1)]
+      ]);
+      return;
+    }
+
+    const source = IMAGE_SOURCES[index](currentDate);
+    const probe = new Image();
+    probe.referrerPolicy = "no-referrer";
+
+    probe.onload = () => {
+      if (token !== currentLoadToken) return;
+      natW = probe.naturalWidth;
+      natH = probe.naturalHeight;
+      updateControlLayout();
+      image.src = source;
+      frame.hidden = false;
+      frame.classList.remove("loading");
+      showArcStatus();
+      hideMessage();
+      fitComic();
+      refreshDetails();
+      if (!lightbox.hidden) openLightbox(true);
+      preloadAdjacentImages(index);
+    };
+
+    probe.onerror = () => tryImageSource(token, index + 1);
+    probe.src = source;
+  }
+
+  function preloadAdjacentImages(sourceIndex) {
+    for (const offset of [-1, 1]) {
+      const dateString = addDays(currentDate, offset);
+      if (dateString < MIN_DATE || dateString > MAX_DATE) continue;
+
+      const preloader = new Image();
+      preloader.referrerPolicy = "no-referrer";
+      preloader.src = IMAGE_SOURCES[sourceIndex](dateString);
+    }
+  }
+
+  function moveDays(amount) {
+    const next = clampDate(addDays(currentDate, amount));
+    if (next !== currentDate) loadComic(next);
+  }
+
+  function moveMonths(amount) {
+    const next = clampDate(addMonths(currentDate, amount));
+    if (next !== currentDate) loadComic(next);
+  }
+
+  function goRandom() { loadComic(randomArchiveDate()); }
+  function goHome() { if (currentDate !== homeDate) loadComic(homeDate); }
+
+  /* ================= TRANSCRIPT / DETAILS ================= */
+
+  let recordsByDate = new Map();
+  let dataState = "idle"; // idle | loading | ready | error
+
+  function addTextBlock(title, text) {
+    const heading = document.createElement("h3");
+    heading.textContent = title;
+    const paragraph = document.createElement("p");
+    paragraph.textContent = text;
+    textBody.append(heading, paragraph);
+  }
+
+  function addNote(text) {
+    const paragraph = document.createElement("p");
+    paragraph.className = "muted";
+    paragraph.textContent = text;
+    textBody.appendChild(paragraph);
+  }
+
+  // Keeps the picture's alt text and the transcript box in sync with the current strip.
+  function refreshDetails() {
+    const record = recordsByDate.get(currentDate);
+    image.alt = record && record.description
+      ? "Calvin and Hobbes strip: " + record.description
+      : "Calvin and Hobbes comic strip for " + formatDate(currentDate);
+
+    if (textBox.hidden) return;
+    textBody.replaceChildren();
+
+    if (record) {
+      if (record.transcript) addTextBlock("Dialogue", record.transcript);
+      if (record.description) addTextBlock("Description", record.description);
+      if (record.characters.length) addTextBlock("Characters", record.characters.map(displayCharacterName).join(", "));
+      if (!textBody.childNodes.length) addNote("No text is available for this strip.");
+    } else if (dataState === "error") {
+      addNote("The transcript data couldn’t be loaded right now.");
+    } else if (dataState === "ready") {
+      addNote("No transcript is available for this date.");
+    } else {
+      addNote("Loading transcript…");
+    }
+  }
+
+  function toggleText() {
+    textBox.hidden = !textBox.hidden;
+    textButton.setAttribute("aria-pressed", String(!textBox.hidden));
+    if (!textBox.hidden) loadSearchData().catch(() => { /* shown in the box */ });
+    refreshDetails();
+    updateToolChips();
+  }
+
+  /* ================= SLIDESHOW ================= */
+
+  let playing = false;
+  let slideTimer = null;
+
+  function restartSlideshowTimer() {
+    clearInterval(slideTimer);
+    slideTimer = null;
+    if (!playing) return;
+    slideTimer = setInterval(() => {
+      if (currentDate >= MAX_DATE) setPlaying(false);
+      else moveDays(1);
+    }, SLIDE_MS);
+  }
+
+  function setPlaying(on) {
+    playing = on;
+    playButton.textContent = on ? "⏸ Pause" : "▶ Play";
+    playButton.setAttribute("aria-pressed", String(on));
+    restartSlideshowTimer();
+    updateToolChips();
+  }
+
+  /* ================= ENLARGED VIEW ================= */
+
+  let lightboxZoomed = false;
+
+  function fitLightbox() {
+    if (lightbox.hidden || !natW) return;
+    const size = fitSize(window.innerWidth - 24, window.innerHeight - 24, natW, natH, LIGHTBOX_MAX_UPSCALE);
+    if (!size) return;
+    const factor = lightboxZoomed ? 2 : 1;
+    lightboxImage.style.width = size.width * factor + "px";
+    lightboxImage.style.height = size.height * factor + "px";
+  }
+
+  function openLightbox(refresh = false) {
+    if (frame.hidden || !image.src) return;
+    if (!refresh) {
+      lastFocusedElement = document.activeElement;
+      lightboxZoomed = false;
+      lightbox.classList.remove("zoomed");
+      lightbox.scrollTo(0, 0);
+    }
+    lightboxImage.src = image.src;
+    lightboxImage.alt = image.alt;
+    lightbox.hidden = false;
+    fitLightbox();
+    if (!refresh) $("lightboxClose").focus();
+  }
+
+  function closeLightbox() {
+    lightbox.hidden = true;
+    if (lastFocusedElement && typeof lastFocusedElement.focus === "function") lastFocusedElement.focus();
+  }
+
+  lightboxImage.addEventListener("click", event => {
+    event.stopPropagation();
+    lightboxZoomed = !lightboxZoomed;
+    lightbox.classList.toggle("zoomed", lightboxZoomed);
+    fitLightbox();
+  });
+  lightbox.addEventListener("click", event => { if (event.target === lightbox) closeLightbox(); });
+  $("lightboxClose").addEventListener("click", closeLightbox);
+  lightboxPrev.addEventListener("click", event => { event.stopPropagation(); moveDays(-1); });
+  lightboxNext.addEventListener("click", event => { event.stopPropagation(); moveDays(1); });
+
+  // Swipe between strips in the enlarged view (when zoomed in, dragging pans instead).
+  let lightboxTouchX = null;
+  lightbox.addEventListener("touchstart", event => {
+    lightboxTouchX = lightboxZoomed || !event.changedTouches.length ? null : event.changedTouches[0].clientX;
+  }, { passive: true });
+  lightbox.addEventListener("touchend", event => {
+    if (lightboxTouchX === null || !event.changedTouches.length) return;
+    const dx = event.changedTouches[0].clientX - lightboxTouchX;
+    lightboxTouchX = null;
+    if (Math.abs(dx) > 55) moveDays(dx < 0 ? 1 : -1);
+  }, { passive: true });
+  image.addEventListener("click", () => { if (!magnifying) openLightbox(); });
+  $("enlargeButton").addEventListener("click", () => openLightbox());
+
+  /* ================= BUTTONS ================= */
+
+  previousButton.addEventListener("click", () => moveDays(-1));
+  nextButton.addEventListener("click", () => moveDays(1));
+  $("randomButton").addEventListener("click", goRandom);
+  homeButton.addEventListener("click", goHome);
+  favoriteButton.addEventListener("click", () => toggleFavorite());
+  playButton.addEventListener("click", () => setPlaying(!playing));
+  textButton.addEventListener("click", toggleText);
+  magnifyButton.addEventListener("click", () => setMagnifier(!magnifying));
+  linkButton.addEventListener("click", copyLink);
+
+  /* ================= TOOLS MENU, CONTROL LAYOUT, BADGES ================= */
+
+  const isToolsMenuOpen = () => !toolsMenu.hidden;
+
+  function openToolsMenu() {
+    toolsMenu.hidden = false;
+    toolsButton.setAttribute("aria-expanded", "true");
+    // Sit just above the Tools button, kept inside the window.
+    const rect = toolsButton.getBoundingClientRect();
+    const width = toolsMenu.offsetWidth;
+    toolsMenu.style.left = Math.max(8, Math.min(window.innerWidth - width - 8, rect.left + rect.width / 2 - width / 2)) + "px";
+    toolsMenu.style.bottom = (window.innerHeight - rect.top + 8) + "px";
+  }
+
+  function closeToolsMenu() {
+    toolsMenu.hidden = true;
+    toolsButton.setAttribute("aria-expanded", "false");
+  }
+
+  function toggleToolsMenu() {
+    if (isToolsMenuOpen()) closeToolsMenu();
+    else openToolsMenu();
+  }
+
+  toolsButton.addEventListener("click", event => { event.stopPropagation(); toggleToolsMenu(); });
+  // Choosing a tool closes the menu, so the strip is clear to use it.
+  toolsMenu.addEventListener("click", event => {
+    if (event.target.closest && event.target.closest("button")) closeToolsMenu();
+  });
+  document.addEventListener("click", event => {
+    if (isToolsMenuOpen() && !toolsMenu.contains(event.target) && event.target !== toolsButton) closeToolsMenu();
+  });
+
+  // Wide daily strips leave spare height, so the buttons get two rows; tall Sunday strips and
+  // small windows get one row, which leaves more height for the comic.
+  function updateControlLayout() {
+    const wideStrip = natW && natH ? natW / natH >= 2.2 : true;
+    const roomy = window.innerWidth >= 700 && window.innerHeight >= 600;
+    controlPanel.dataset.layout = wideStrip && roomy ? "two" : "one";
+  }
+
+  // Badges on the strip show which tools are on, and clicking one turns it off.
+  function updateToolChips() {
+    toolChips.replaceChildren();
+
+    const chips = [];
+    if (isFavorite(currentDate)) chips.push(["★ Saved", () => toggleFavorite()]);
+    if (playing) chips.push(["⏸ Playing", () => setPlaying(false)]);
+    if (magnifying) chips.push([`🔍 ×${ZOOM_LEVELS[zoomIndex]}`, () => setMagnifier(false)]);
+
+    for (const [label, handler] of chips) {
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "tool-chip";
+      chip.textContent = label;
+      chip.title = "Click to turn off";
+      chip.addEventListener("click", handler);
+      toolChips.appendChild(chip);
+    }
+
+    toolsButton.textContent = playing || magnifying || !textBox.hidden ? "⚙ Tools ●" : "⚙ Tools";
+  }
+
+  /* ================= KEYBOARD SHORTCUTS POPUP ================= */
+
+  let helpReturnFocus = null;
+  const isHelpOpen = () => !helpOverlay.hidden;
+
+  function openHelp() {
+    helpReturnFocus = document.activeElement;
+    helpOverlay.hidden = false;
+    $("closeHelp").focus();
+  }
+
+  function closeHelp() {
+    helpOverlay.hidden = true;
+    if (helpReturnFocus && typeof helpReturnFocus.focus === "function") helpReturnFocus.focus();
+  }
+
+  function toggleHelp() {
+    if (isHelpOpen()) closeHelp();
+    else openHelp();
+  }
+
+  helpButton.addEventListener("click", toggleHelp);
+  $("closeHelp").addEventListener("click", closeHelp);
+  helpOverlay.addEventListener("click", event => { if (event.target === helpOverlay) closeHelp(); });
+
+  /* ================= KEYBOARD ================= */
+
+  document.addEventListener("keydown", event => {
+    const target = event.target;
+    const typing = target instanceof HTMLInputElement ||
+                   target instanceof HTMLTextAreaElement ||
+                   target instanceof HTMLSelectElement;
+    const searchOpen = searchOverlay.classList.contains("open");
+
+    if (event.key === "Escape") {
+      if (isHelpOpen()) closeHelp();
+      else if (isToolsMenuOpen()) closeToolsMenu();
+      else if (!lightbox.hidden) closeLightbox();
+      else if (searchOpen) closeSearchPanel();
+      else if (magnifying) setMagnifier(false);
+      return;
+    }
+
+    // The shortcuts popup has a single control, so Tab just stays on it.
+    if (event.key === "Tab" && isHelpOpen()) {
+      event.preventDefault();
+      $("closeHelp").focus();
+      return;
+    }
+
+    // Keep Tab inside the search dialog while it's open.
+    if (event.key === "Tab" && searchOpen) {
+      const focusable = [...searchOverlay.querySelectorAll("button, input, select")]
+        .filter(el => !el.disabled && el.offsetParent !== null);
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+      return;
+    }
+
+    if (event.key === "?" && !typing && !searchOpen) {
+      event.preventDefault();
+      toggleHelp();
+      return;
+    }
+
+    if (typing || searchOpen || isHelpOpen() || event.ctrlKey || event.metaKey || event.altKey) return;
+
+    // Arrow keys also work with the enlarged view open, so you can page through strips.
+    switch (event.key) {
+      case "ArrowLeft":  event.preventDefault(); moveDays(event.shiftKey ? -7 : -1); return;
+      case "ArrowRight": event.preventDefault(); moveDays(event.shiftKey ? 7 : 1); return;
+      case "PageUp":     event.preventDefault(); moveMonths(-1); return;
+      case "PageDown":   event.preventDefault(); moveMonths(1); return;
+    }
+
+    if (!lightbox.hidden) return;
+
+    switch (event.key.toLowerCase()) {
+      case "r": goRandom(); break;
+      case "h": goHome(); break;
+      case "s": toggleFavorite(); break;
+      case "t": toggleText(); break;
+      case "p": setPlaying(!playing); break;
+      case "m": setMagnifier(!magnifying); break;
+      case "[": goPrevArc(); break;
+      case "]": goNextArc(); break;
+      case "+": case "=": changeZoom(1); break;
+      case "-": case "_": changeZoom(-1); break;
+      case "f": event.preventDefault(); openSearchPanel(); break;
+      case " ":
+        // A focused button treats Space as a click, so only handle it elsewhere.
+        if (!(target instanceof HTMLButtonElement)) { event.preventDefault(); setPlaying(!playing); }
+        break;
+    }
+  });
+
+  // Touch swipe navigation.
+  let touchStartX = null;
+  let touchStartY = null;
+
+  comicStage.addEventListener("touchstart", event => {
+    if (magnifying || !event.changedTouches.length) { touchStartX = null; return; }
+    touchStartX = event.changedTouches[0].clientX;
+    touchStartY = event.changedTouches[0].clientY;
+  }, { passive: true });
+
+  comicStage.addEventListener("touchend", event => {
+    if (touchStartX === null || !event.changedTouches.length) return;
+
+    const dx = event.changedTouches[0].clientX - touchStartX;
+    const dy = event.changedTouches[0].clientY - touchStartY;
+
+    if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+      moveDays(dx < 0 ? 1 : -1);
+    }
+
+    touchStartX = null;
+    touchStartY = null;
+  }, { passive: true });
+
+  /* ================= SEARCH / JUMP PANEL ================= */
+
+  function openSearchPanel() {
+    lastFocusedElement = document.activeElement;
+    setPlaying(false);
+    datePicker.value = currentDate;
+    searchOverlay.classList.add("open");
+    searchToggle.setAttribute("aria-expanded", "true");
+    document.body.style.overflow = "hidden";
+    setTimeout(() => searchInput.focus(), 0);
+
+    // Start fetching transcript data now, so the first search feels instant.
+    loadSearchData().catch(() => { /* reported when a search runs */ });
+  }
+
+  function closeSearchPanel() {
+    searchOverlay.classList.remove("open");
+    searchToggle.setAttribute("aria-expanded", "false");
+    document.body.style.overflow = "";
+
+    if (lastFocusedElement && typeof lastFocusedElement.focus === "function") lastFocusedElement.focus();
+    else searchToggle.focus();
+  }
+
+  searchToggle.addEventListener("click", () => {
+    if (searchOverlay.classList.contains("open")) closeSearchPanel();
+    else openSearchPanel();
+  });
+
+  $("closeSearch").addEventListener("click", closeSearchPanel);
+
+  searchOverlay.addEventListener("click", event => {
+    if (event.target === searchOverlay) closeSearchPanel();
+  });
+
+  function jumpTo(date) {
+    closeSearchPanel();
+    loadComic(date);
+  }
+
+  // Jump to a date. Typing a year passes through incomplete values, so only act on a full, valid one.
+  datePicker.addEventListener("change", () => {
+    if (!datePicker.value) return;
+    if (isValidArchiveDate(datePicker.value)) {
+      jumpTo(datePicker.value);
+    } else {
+      favoritesShown = false;
+      searchStatus.textContent = "Pick a date between November 18, 1985 and December 31, 1995.";
+    }
+  });
+
+  datePicker.addEventListener("keydown", event => {
+    if (event.key === "Enter" && isValidArchiveDate(datePicker.value)) {
+      event.preventDefault();
+      jumpTo(datePicker.value);
+    }
+  });
+
+  $("randomSundayButton").addEventListener("click", () => jumpTo(randomSunday()));
+
+  /* ================= TRANSCRIPT DATA ================= */
+
+  let searchDataPromise = null;
+
+  function asText(value) {
+    if (value == null) return "";
+    if (typeof value === "string") return value;
+    if (Array.isArray(value)) return value.map(asText).join(" ");
+    if (typeof value === "object") return Object.values(value).map(asText).join(" ");
+    return String(value);
+  }
+
+  // Accepts either {YYYYMMDD: {...}} or [{date: ..., ...}] and returns uniform records.
+  function normalizeRecords(parsed) {
+    const records = [];
+
+    const add = (key, entry) => {
+      if (key instanceof Date) key = key.toISOString().slice(0, 10);
+      const match = /(\d{4})-?(\d{2})-?(\d{2})/.exec(String(key));
+      if (!match) return;
+
+      const date = `${match[1]}-${match[2]}-${match[3]}`;
+      if (date < MIN_DATE || date > MAX_DATE) return;
+
+      records.push({
+        date,
+        transcript: asText(entry && entry.transcript),
+        description: asText(entry && entry.description),
+        characters: Array.isArray(entry && entry.characters) ? entry.characters.map(String) : []
+      });
+    };
+
+    if (Array.isArray(parsed)) {
+      parsed.forEach(entry => add(entry && (entry.date ?? entry.id), entry));
+    } else if (parsed && typeof parsed === "object") {
+      Object.entries(parsed).forEach(([key, entry]) => add(key, entry));
+    }
+
+    return records;
+  }
+
+  async function fetchYaml(url) {
+    if (!window.jsyaml) throw new Error("The YAML parser didn’t load.");
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`HTTP ${response.status} for ${url}`);
+    return window.jsyaml.load(await response.text());
+  }
+
+  let dataRootIndex = -1; // which entry of DATA_ROOTS worked
+
+  async function fetchYearYaml(year) {
+    const order = dataRootIndex >= 0 ? [dataRootIndex] : DATA_ROOTS.map((_, i) => i);
+    let lastError = new Error("No transcript folder configured.");
+    for (const i of order) {
+      try {
+        const parsed = await fetchYaml(`${DATA_ROOTS[i]}${year}.yaml`);
+        dataRootIndex = i;
+        return parsed;
+      } catch (error) {
+        lastError = error;
+      }
+    }
+    throw lastError;
+  }
+
+  async function fetchAllRecords() {
+    const years = Array.from({ length: 11 }, (_, i) => 1985 + i);
+    const results = [];
+
+    // The first year finds the working folder; the rest then load in parallel.
+    try {
+      results.push({ status: "fulfilled", value: normalizeRecords(await fetchYearYaml(years[0])) });
+    } catch (error) {
+      results.push({ status: "rejected", reason: error });
+    }
+    results.push(...await Promise.allSettled(years.slice(1).map(year => fetchYearYaml(year).then(normalizeRecords))));
+
+    // A failed year is skipped rather than fatal.
+    const records = results.flatMap(r => (r.status === "fulfilled" ? r.value : []));
+    if (!records.length) throw new Error("Couldn’t load the transcript data.");
+
+    records.sort((a, b) => a.date.localeCompare(b.date));
+    return records;
+  }
+
+  function loadSearchData() {
+    if (!searchDataPromise) {
+      dataState = "loading";
+      searchDataPromise = fetchAllRecords()
+        .then(records => {
+          recordsByDate = new Map(records.map(record => [record.date, record]));
+          dataState = "ready";
+          populateCharacters(records);
+          refreshDetails();
+          if (favoritesShown) renderFavorites();
+          return records;
+        })
+        .catch(error => {
+          searchDataPromise = null; // allow a retry next time
+          dataState = "error";
+          refreshDetails();
+          throw error;
+        });
+    }
+    return searchDataPromise;
+  }
+
+  /* ================= SEARCH LOGIC ================= */
+
+  const CHARACTER_NAMES = {
+    calvin: "Calvin", hobbes: "Hobbes", dad: "Dad", mom: "Mom", susie: "Susie",
+    wormwood: "Miss Wormwood", spittle: "Principal Spittle", spiff: "Spaceman Spiff",
+    stuffedhobbes: "Stuffed Hobbes", ros: "Rosalyn"
+  };
+
+  function displayCharacterName(character) {
+    return CHARACTER_NAMES[character] ||
+      character.replace(/[_-]/g, " ").replace(/\b\w/g, letter => letter.toUpperCase());
+  }
+
+  function populateCharacters(records) {
+    if (charactersPopulated) return;
+    const characters = new Set();
+    for (const record of records) record.characters.forEach(c => characters.add(c));
+    if (!characters.size) return;
+
+    charactersPopulated = true;
+    const sorted = [...characters].sort((a, b) => displayCharacterName(a).localeCompare(displayCharacterName(b)));
+
+    for (const character of sorted) {
+      const option = document.createElement("option");
+      option.value = character;
+      option.textContent = displayCharacterName(character);
+      searchCharacter.appendChild(option);
+    }
+  }
+
+  const escapeRegExp = text => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+  function getSearchableText(record, field) {
+    if (field === "transcript") return record.transcript;
+    if (field === "description") return record.description;
+    return record.transcript + " " + record.description;
+  }
+
+  // Short excerpt centred on the first matching word.
+  function snippet(text, terms, limit = 230) {
+    const flat = text.replace(/\s+/g, " ").trim();
+    const lower = flat.toLowerCase();
+    let position = -1;
+    let length = 0;
+
+    for (const term of terms) {
+      const found = lower.indexOf(term);
+      if (found >= 0 && (position < 0 || found < position)) {
+        position = found;
+        length = term.length;
+      }
+    }
+
+    if (position < 0) return flat.slice(0, limit) + (flat.length > limit ? "…" : "");
+
+    const start = Math.max(0, position - 75);
+    const end = Math.min(flat.length, position + length + 130);
+    return (start > 0 ? "…" : "") + flat.slice(start, end) + (end < flat.length ? "…" : "");
+  }
+
+  // Appends text to `container`, wrapping matches in <mark>. Uses text nodes only (no innerHTML).
+  function appendHighlighted(container, text, terms) {
+    if (!terms.length) {
+      container.appendChild(document.createTextNode(text));
+      return;
+    }
+    const pattern = new RegExp("(" + terms.map(escapeRegExp).join("|") + ")", "gi");
+    text.split(pattern).forEach((part, i) => {
+      if (!part) return;
+      if (i % 2 === 1) {
+        const mark = document.createElement("mark");
+        mark.textContent = part;
+        container.appendChild(mark);
+      } else {
+        container.appendChild(document.createTextNode(part));
+      }
+    });
+  }
+
+  function showSearchMessage(text) {
+    searchResults.replaceChildren();
+    const message = document.createElement("div");
+    message.className = "empty-results";
+    message.textContent = text;
+    searchResults.appendChild(message);
+  }
+
+  function buildResultButton(record, date, excerptText, terms) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "result-item";
+
+    const dateLine = document.createElement("span");
+    dateLine.className = "result-date";
+    dateLine.textContent = formatDate(date);
+    button.appendChild(dateLine);
+
+    if (excerptText) {
+      const excerpt = document.createElement("span");
+      excerpt.className = "result-excerpt";
+      appendHighlighted(excerpt, excerptText, terms);
+      button.appendChild(excerpt);
+    }
+
+    if (record) {
+      const tags = document.createElement("span");
+      tags.className = "result-tags";
+      tags.textContent = record.characters.length
+        ? record.characters.map(displayCharacterName).join(" · ")
+        : "Characters not listed";
+      button.appendChild(tags);
+    }
+
+    button.addEventListener("click", () => jumpTo(date));
+    return button;
+  }
+
+  function renderResults(results, terms) {
+    searchResults.replaceChildren();
+
+    if (!results.length) {
+      showSearchMessage("No matching comics found. Try another word, character, or year.");
+      return;
+    }
+
+    const fragment = document.createDocumentFragment();
+    const field = searchField.value;
+
+    for (const record of results) {
+      fragment.appendChild(buildResultButton(record, record.date, snippet(getSearchableText(record, field), terms), terms));
+    }
+
+    searchResults.appendChild(fragment);
+  }
+
+  function appendBackupTools(open) {
+    const details = document.createElement("details");
+    details.className = "backup";
+    details.open = !!open;
+
+    const summary = document.createElement("summary");
+    summary.textContent = "Back up or restore favorites";
+
+    const hint = document.createElement("p");
+    hint.textContent = "Copy this text somewhere safe. To restore your favorites (or move them to another device), paste it below and press Import.";
+
+    const output = document.createElement("textarea");
+    output.readOnly = true;
+    output.rows = 2;
+    output.value = favorites.join(" ");
+    output.setAttribute("aria-label", "Your favorites as text");
+    output.addEventListener("focus", () => output.select());
+
+    const input = document.createElement("textarea");
+    input.rows = 2;
+    input.placeholder = "Paste dates like 1990-05-14 1988-02-08 …";
+    input.setAttribute("aria-label", "Favorites to import");
+
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = "Import";
+    button.addEventListener("click", () => {
+      const found = (input.value.match(/\d{4}-\d{2}-\d{2}/g) || []).filter(isValidArchiveDate);
+      const added = found.filter(date => !favorites.includes(date));
+      if (added.length) {
+        favorites = [...new Set([...favorites, ...found])].sort();
+        saveFavorites();
+        updateFavoriteUI();
+      }
+      renderFavorites(true);
+      searchStatus.textContent = found.length
+        ? `Imported ${added.length} new favorite${added.length === 1 ? "" : "s"}.`
+        : "No valid dates were found in that text.";
+    });
+
+    details.append(summary, hint, output, input, button);
+    searchResults.appendChild(details);
+  }
+
+  function renderFavorites(keepBackupOpen) {
+    favoritesShown = true;
+    searchResults.replaceChildren();
+
+    const notes = {
+      browser: "",
+      cookie: " Saved in a cookie in this browser.",
+      none: " This page can’t save them here (the browser is blocking storage), so they’ll be forgotten when it closes. Use the backup below to keep them."
+    };
+    const note = notes[storageKind];
+
+    if (!favorites.length) {
+      searchStatus.textContent = "No favorites yet. Press ☆ Save under a strip to keep it here." + note;
+    } else {
+      searchStatus.textContent = `${favorites.length} favorite${favorites.length === 1 ? "" : "s"}.` + note;
+
+      for (const date of favorites) {
+        const record = recordsByDate.get(date);
+        const row = document.createElement("div");
+        row.className = "fav-row";
+
+        const excerptText = record ? snippet(record.description || record.transcript, [], 140) : "";
+        row.appendChild(buildResultButton(record, date, excerptText, []));
+
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "mini";
+        remove.textContent = "Remove";
+        remove.setAttribute("aria-label", "Remove " + formatDate(date) + " from favorites");
+        remove.addEventListener("click", () => toggleFavorite(date));
+        row.appendChild(remove);
+
+        searchResults.appendChild(row);
+      }
+    }
+
+    appendBackupTools(keepBackupOpen || storageKind === "none");
+  }
+
+  favoritesButton.addEventListener("click", () => {
+    if (favoritesShown) {
+      favoritesShown = false;
+      searchResults.replaceChildren();
+      searchStatus.textContent = "Pick a date above, or enter a word or phrase to search the archive.";
+    } else {
+      renderFavorites();
+    }
+  });
+
+  async function runSearch(event) {
+    if (event) event.preventDefault();
+
+    const query = searchInput.value.trim();
+    if (!query) {
+      searchStatus.textContent = "Enter a word or phrase to search.";
+      return;
+    }
+    if (query.length < 2) {
+      searchStatus.textContent = "Please enter at least two characters.";
+      return;
+    }
+
+    favoritesShown = false;
+    const token = ++searchToken;
+    const selectedYear = searchYear.value;
+    const selectedCharacter = searchCharacter.value;
+    const field = searchField.value;
+
+    searchStatus.textContent = "Loading transcript data…";
+    searchResults.replaceChildren();
+
+    try {
+      const records = await loadSearchData();
+      if (token !== searchToken) return;
+
+      const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
+
+      // Every entered word must appear, but they don't have to be adjacent.
+      const matches = records.filter(record => {
+        if (selectedYear !== "all" && !record.date.startsWith(selectedYear)) return false;
+        if (selectedCharacter !== "all" && !record.characters.includes(selectedCharacter)) return false;
+        const text = getSearchableText(record, field).toLowerCase();
+        return terms.every(term => text.includes(term));
+      });
+
+      const maxResults = 100;
+      searchStatus.textContent = matches.length > maxResults
+        ? `Found ${matches.length} matches. Showing the first ${maxResults} in date order.`
+        : `Found ${matches.length} matching ${matches.length === 1 ? "comic" : "comics"}.`;
+
+      renderResults(matches.slice(0, maxResults), terms);
+    } catch (error) {
+      if (token !== searchToken) return;
+      console.warn(error);
+      searchStatus.textContent = "Search isn’t available right now.";
+      showSearchMessage("The transcript data couldn’t be loaded, so searching is unavailable. Browsing comics by date still works. Check your connection and try again.");
+    }
+  }
+
+  $("searchForm").addEventListener("submit", runSearch);
+
+  // Changing a filter while a query is entered reruns the search.
+  for (const select of [searchYear, searchField, searchCharacter]) {
+    select.addEventListener("change", () => {
+      if (searchInput.value.trim()) runSearch();
+    });
+  }
+
+  /* ================= STORY ARCS ================= */
+
+  // Built-in fallback list, used until (or unless) the official arcs.yaml loads: [start, end, title].
+  // Story arcs of five or more strips plus a few first appearances. Dates come from the Calvin and Hobbes
+  // Wiki's story arc list (CC BY-SA), with years worked out from its order; titles are short summaries.
+  // When the official list loads, these titles are kept for any arc that starts on the same day.
+  const ARC_DATA = [
+    ["1985-11-18", "1985-11-19", "The very first strip: the tiger trap"],
+    ["1985-12-03", "1985-12-06", "Susie Derkins arrives"],
+    ["1986-01-13", "1986-01-18", "Passing notes and the principal's office"],
+    ["1986-01-30", "1986-02-01", "Moe the bully arrives"],
+    ["1986-05-15", "1986-05-17", "Rosalyn's first babysitting night"],
+    ["1986-05-26", "1986-05-31", "Hobbes goes missing"],
+    ["1986-07-07", "1986-07-17", "The cabin vacation"],
+    ["1986-07-21", "1986-07-26", "Swimming lessons"],
+    ["1986-11-03", "1986-11-08", "Mom gets sick"],
+    ["1986-11-10", "1986-11-21", "The school play"],
+    ["1986-12-01", "1986-12-06", "Rosalyn and the early bedtime"],
+    ["1987-01-19", "1987-01-30", "Susie's birthday party"],
+    ["1987-02-23", "1987-02-28", "Picture day"],
+    ["1987-03-02", "1987-03-06", "Calvin fakes amnesia"],
+    ["1987-03-09", "1987-03-18", "The injured raccoon"],
+    ["1987-03-23", "1987-04-03", "The first transmogrifier"],
+    ["1987-04-06", "1987-04-11", "Ripped pants at the blackboard"],
+    ["1987-05-11", "1987-05-21", "The haircut (Tracer Bullet debuts)"],
+    ["1987-06-15", "1987-06-20", "The magic carpet"],
+    ["1987-07-13", "1987-07-18", "Water balloon fight with Susie"],
+    ["1987-08-10", "1987-08-20", "Camping in the rain"],
+    ["1987-08-31", "1987-09-11", "The time machine"],
+    ["1987-09-14", "1987-09-30", "Yukon Ho!"],
+    ["1987-10-05", "1987-10-10", "Running away from Rosalyn"],
+    ["1987-10-19", "1987-10-24", "Hobbes goes to school"],
+    ["1987-11-30", "1987-12-05", "Tied to a chair"],
+    ["1987-12-18", "1987-12-25", "Doubting Santa"],
+    ["1988-01-11", "1988-01-22", "Uncle Max visits"],
+    ["1988-01-25", "1988-02-04", "The report on Mercury"],
+    ["1988-02-08", "1988-02-20", "The transmogrifier gun and the owl"],
+    ["1988-02-22", "1988-03-02", "Rosalyn asks for an advance"],
+    ["1988-03-07", "1988-03-24", "Calvin lives like a tiger"],
+    ["1988-04-11", "1988-04-15", "Dad's image consultant"],
+    ["1988-04-19", "1988-04-24", "The model airplane disaster"],
+    ["1988-05-02", "1988-05-12", "The backyard dig"],
+    ["1988-05-16", "1988-05-26", "The broken binoculars"],
+    ["1988-06-13", "1988-06-29", "Camping, again"],
+    ["1988-07-04", "1988-07-15", "The balloon ride"],
+    ["1988-07-18", "1988-07-28", "A day at the zoo"],
+    ["1988-08-08", "1988-08-17", "The leaky faucet"],
+    ["1988-09-12", "1988-10-01", "Calvin and Hobbes go to Mars"],
+    ["1988-10-10", "1988-10-19", "Sick in the night"],
+    ["1989-02-06", "1989-02-18", "The Revenge of the Baby-Sat"],
+    ["1989-02-27", "1989-03-18", "The beanie that won't fly"],
+    ["1989-03-20", "1989-04-07", "The bug collection"],
+    ["1989-04-17", "1989-04-21", "The hiccups"],
+    ["1989-04-24", "1989-05-13", "The break-in"],
+    ["1989-05-15", "1989-06-10", "G.R.O.S.S. begins: the car in the ditch"],
+    ["1989-06-19", "1989-06-23", "Cleaning the room"],
+    ["1989-07-17", "1989-07-29", "Itchy Island"],
+    ["1989-08-28", "1989-09-02", "The bed-making robot"],
+    ["1989-09-04", "1989-09-08", "Back to school"],
+    ["1989-09-11", "1989-09-21", "Moe takes the toy truck"],
+    ["1989-09-25", "1989-10-07", "Locking Rosalyn out"],
+    ["1989-10-09", "1989-10-14", "Stupendous Man and the telescope"],
+    ["1989-10-27", "1989-11-04", "The bat report"],
+    ["1989-11-13", "1989-12-02", "Calvin's gravity reverses"],
+    ["1989-12-12", "1989-12-16", "Trying to be good for Santa"],
+    ["1990-01-08", "1990-02-01", "The Duplicator"],
+    ["1990-02-05", "1990-02-10", "Tracer Bullet's math problem"],
+    ["1990-03-26", "1990-04-11", "Stupendous Man vs. Babysitter Girl"],
+    ["1990-04-16", "1990-05-05", "Baseball (and the birth of Calvinball)"],
+    ["1990-05-21", "1990-05-26", "Spaceman Spiff skips school"],
+    ["1990-06-11", "1990-06-16", "Chicken pox"],
+    ["1990-06-18", "1990-06-23", "No TV at dinner"],
+    ["1990-06-25", "1990-07-07", "The photo safari to the dinosaurs"],
+    ["1990-07-12", "1990-07-21", "The killer bicycle"],
+    ["1990-08-20", "1990-09-08", "The doll kidnapping"],
+    ["1990-09-10", "1990-09-29", "The math quiz bet"],
+    ["1990-10-01", "1990-10-05", "Calvin on television"],
+    ["1990-11-13", "1990-11-17", "The desert diorama"],
+    ["1990-12-11", "1990-12-22", "Calvin v. Santa"],
+    ["1990-12-31", "1991-01-19", "Attack of the Deranged Mutant Killer Monster Snow Goons"],
+    ["1991-02-11", "1991-02-16", "Stupendous Man's giant snowball"],
+    ["1991-02-25", "1991-03-02", "Tracer Bullet and the broken lamp"],
+    ["1991-03-18", "1991-04-03", "Calvin's good side"],
+    ["1991-04-22", "1991-05-01", "The G.R.O.S.S. anthem"],
+    ["1992-04-13", "1992-04-25", "Astrology"],
+    ["1992-05-04", "1992-05-08", "Chewing magazine"],
+    ["1992-05-20", "1992-06-06", "Time travel for a story"],
+    ["1992-06-22", "1992-06-27", "Clay sculptures"],
+    ["1992-08-17", "1992-08-22", "Monsters under the bed"],
+    ["1992-11-02", "1992-11-14", "The mystery letters"],
+    ["1992-12-17", "1992-12-24", "Good for Santa, again"],
+    ["1993-02-22", "1993-03-06", "Stupendous Man takes the history test"],
+    ["1993-04-26", "1993-05-08", "The traffic safety poster contest"],
+    ["1993-05-17", "1993-05-22", "Eating worms for a nickel"],
+    ["1993-08-02", "1993-08-21", "The water balloon ambush"],
+    ["1993-10-25", "1993-10-29", "Contracts with friends and foes"],
+    ["1993-11-15", "1993-12-04", "The Cerebral Enhance-O-Tron"],
+    ["1994-03-07", "1994-03-19", "The nightmare and the snow day"],
+    ["1995-03-20", "1995-04-01", "Susie stays over"],
+    ["1995-06-19", "1995-06-24", "Learning to ride the bike"],
+    ["1995-09-04", "1995-09-16", "Rosalyn's last night"],
+    ["1995-10-02", "1995-10-21", "The leaf collection and the aliens"],
+    ["1995-12-05", "1995-12-09", "A letter to Santa"],
+    ["1995-12-19", "1995-12-23", "The aliens return"]
+  ];
+
+  let ARCS = ARC_DATA
+    .map(([start, end, title]) => ({ start, end, title }))
+    .filter(arc => isValidArchiveDate(arc.start) && isValidArchiveDate(arc.end));
+
+  const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+  function formatRange(start, end) {
+    const s = parseDate(start);
+    const e = parseDate(end);
+    const from = `${MONTH_NAMES[s.getMonth()]} ${s.getDate()}`;
+    const to = `${MONTH_NAMES[e.getMonth()]} ${e.getDate()}`;
+    if (start === end) return `${from}, ${s.getFullYear()}`;
+    if (s.getFullYear() !== e.getFullYear()) return `${from}, ${s.getFullYear()} – ${to}, ${e.getFullYear()}`;
+    if (s.getMonth() !== e.getMonth()) return `${from} – ${to}, ${s.getFullYear()}`;
+    return `${from}–${e.getDate()}, ${s.getFullYear()}`;
+  }
+
+  const shorten = (text, max) => (text.length > max ? text.slice(0, max - 1).trimEnd() + "…" : text);
+
+  function populateArcs() {
+    // Keep the first (placeholder) option, rebuild everything after it.
+    Array.from(arcSelect.children).slice(1).forEach(child => child.remove());
+
+    let group = null;
+    let groupYear = "";
+
+    for (const arc of ARCS) {
+      const year = arc.start.slice(0, 4);
+      if (year !== groupYear) {
+        group = document.createElement("optgroup");
+        group.label = year;
+        arcSelect.appendChild(group);
+        groupYear = year;
+      }
+      const option = document.createElement("option");
+      option.value = arc.start;
+      option.textContent = `${shorten(arc.title, 90)} (${formatRange(arc.start, arc.end)})`;
+      option.title = arc.description || arc.title;
+      group.appendChild(option);
+    }
+  }
+
+  arcSelect.addEventListener("change", () => {
+    const start = arcSelect.value;
+    arcSelect.value = "";
+    if (start) jumpTo(start);
+  });
+
+  // Loads the repository's own arc list: { id: { description, dates: ["YYYYMMDD", ...] } }.
+  async function loadOfficialArcs() {
+    try {
+      const parsed = await fetchYaml(ARCS_URL);
+      const shortTitles = new Map(ARC_DATA.map(([start, , title]) => [start, title]));
+      const arcs = [];
+
+      for (const [id, entry] of Object.entries(parsed || {})) {
+        const dates = (entry && Array.isArray(entry.dates) ? entry.dates : [])
+          .map(value => String(value))
+          .map(value => (/^\d{8}$/.test(value) ? `${value.slice(0, 4)}-${value.slice(4, 6)}-${value.slice(6, 8)}` : value))
+          .filter(isValidArchiveDate)
+          .sort();
+        if (!dates.length) continue;
+
+        const description = asText(entry.description).trim();
+        arcs.push({
+          id,
+          start: dates[0],
+          end: dates[dates.length - 1],
+          dates,
+          dateSet: new Set(dates),
+          description,
+          title: shortTitles.get(dates[0]) || description || id
+        });
+      }
+
+      // If that doesn't look like the arc list, keep the built-in one.
+      if (arcs.length < 20) throw new Error("arcs.yaml had an unexpected shape.");
+
+      arcs.sort((a, b) => a.start.localeCompare(b.start) || a.end.localeCompare(b.end));
+      ARCS = arcs;
+      populateArcs();
+      updateNavigation();
+      showArcStatus();
+    } catch (error) {
+      console.warn("Using the built-in story arc list.", error);
+    }
+  }
+
+  // Start of this arc (or of the one before, when already at a start); start of the next arc.
+  function goPrevArc() {
+    for (let i = ARCS.length - 1; i >= 0; i--) {
+      if (ARCS[i].start < currentDate) { loadComic(ARCS[i].start); return; }
+    }
+  }
+
+  function goNextArc() {
+    const next = ARCS.find(arc => arc.start > currentDate);
+    if (next) loadComic(next.start);
+  }
+
+  prevArcButton.addEventListener("click", goPrevArc);
+  nextArcButton.addEventListener("click", goNextArc);
+
+  /* ================= MAGNIFIER ================= */
+
+  const ZOOM_LEVELS = [2, 3, 4, 5, 6];
+  let zoomIndex = 1;
+  let magnifying = false;
+  let wheelAccumulator = 0;
+  let lensSource = "";
+
+  function updateMagnifierButton() {
+    magnifyButton.setAttribute("aria-pressed", String(magnifying));
+    magnifyButton.textContent = magnifying ? `🔍 Magnifier ×${ZOOM_LEVELS[zoomIndex]}` : "🔍 Magnifier";
+  }
+
+  function hideLens() {
+    magnifier.hidden = true;
+  }
+
+  function setMagnifier(on) {
+    magnifying = on;
+    frame.classList.toggle("magnify-on", on);
+    if (!on) hideLens();
+    updateMagnifierButton();
+    updateToolChips();
+  }
+
+  function changeZoom(step) {
+    if (!magnifying) return;
+    zoomIndex = Math.max(0, Math.min(ZOOM_LEVELS.length - 1, zoomIndex + step));
+    updateMagnifierButton();
+    updateToolChips();
+  }
+
+  // Shows the lens at the pointer, filled with an enlarged copy of the part of the strip underneath.
+  function moveLens(clientX, clientY, isTouch) {
+    if (!magnifying || frame.hidden || !image.src) { hideLens(); return; }
+
+    const rect = image.getBoundingClientRect();
+    if (clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom) {
+      hideLens();
+      return;
+    }
+
+    magnifier.hidden = false;
+    const size = magnifier.offsetWidth || 200;
+    const zoom = ZOOM_LEVELS[zoomIndex];
+
+    if (lensSource !== image.src) {
+      lensSource = image.src;
+      magnifier.style.backgroundImage = `url("${image.src}")`;
+    }
+
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
+    magnifier.style.backgroundSize = `${rect.width * zoom}px ${rect.height * zoom}px`;
+    magnifier.style.backgroundPosition = `${size / 2 - x * zoom}px ${size / 2 - y * zoom}px`;
+
+    // Mouse: lens centred on the pointer. Touch: lens sits above the finger so it stays visible.
+    let left = clientX - size / 2;
+    let top = isTouch ? clientY - size - 28 : clientY - size / 2;
+    if (isTouch && top < 6) top = clientY + 28;
+    left = Math.max(4, Math.min(window.innerWidth - size - 4, left));
+    top = Math.max(4, Math.min(window.innerHeight - size - 4, top));
+    magnifier.style.left = left + "px";
+    magnifier.style.top = top + "px";
+  }
+
+  frame.addEventListener("pointermove", event => {
+    if (magnifying) moveLens(event.clientX, event.clientY, event.pointerType === "touch");
+  });
+  frame.addEventListener("pointerdown", event => {
+    if (magnifying) moveLens(event.clientX, event.clientY, event.pointerType === "touch");
+  });
+  frame.addEventListener("pointerup", event => { if (event.pointerType === "touch") hideLens(); });
+  frame.addEventListener("pointercancel", hideLens);
+  frame.addEventListener("pointerleave", hideLens);
+
+  // Scroll over the strip to change the zoom while the magnifier is on.
+  frame.addEventListener("wheel", event => {
+    if (!magnifying) return;
+    event.preventDefault();
+    wheelAccumulator += event.deltaY;
+    if (Math.abs(wheelAccumulator) < 40) return;
+    changeZoom(wheelAccumulator < 0 ? 1 : -1);
+    wheelAccumulator = 0;
+    moveLens(event.clientX, event.clientY, false);
+  }, { passive: false });
+
+  /* ================= START ================= */
+
+  window.addEventListener("hashchange", () => {
+    const date = location.hash.slice(1);
+    if (isValidArchiveDate(date) && date !== currentDate) loadComic(date);
+  });
+
+  populateArcs();
+  updateMagnifierButton();
+  loadOfficialArcs();
+
+  // "Today's strip" always returns to the strip of the day, which is what opens with no #date in the address.
+  homeDate = stripOfTheDay();
+
+  const hashDate = location.hash.slice(1);
+  loadComic(isValidArchiveDate(hashDate) ? hashDate : homeDate);
+})();
+</script>
+</body>
+</html>
