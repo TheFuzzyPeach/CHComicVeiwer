@@ -155,6 +155,7 @@ main { flex: 1 0 auto; min-height: 0; display: flex; flex-direction: column; gap
 
 .comic-frame {
   flex: none;
+  position: relative;
   padding: var(--frame-pad);
   border: 1px solid var(--line);
   border-radius: 13px;
@@ -210,26 +211,81 @@ main { flex: 1 0 auto; min-height: 0; display: flex; flex-direction: column; gap
 .text-box p:last-child { margin-bottom: 0; }
 .text-box .muted { color: var(--muted); }
 
-/*
- * Two groups of buttons. Wide daily strips leave spare height, so the groups stack in two rows;
- * tall Sunday strips (and small windows) put everything in one row to save height for the comic.
- * The script switches data-layout between "two" and "one".
- */
-.control-panel {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-}
-
-.control-panel[data-layout="one"] { flex-direction: row; flex-wrap: wrap; justify-content: center; }
-
+/* One centred row of buttons under the comic. Previous / Next sit at the sides of the strip. */
+.control-panel { flex: none; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; }
 .control-group { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; }
-.control-panel button { min-height: 38px; padding: 6px 11px; font-size: .95rem; }
-.control-panel[data-layout="two"] .control-group:first-child button { min-height: 42px; padding: 8px 16px; font-size: 1rem; }
+.control-panel button { min-height: 40px; padding: 7px 14px; font-size: 1rem; }
 
-/* Extra tools menu (save, slideshow, text, magnifier) */
+/* Previous / next arrows, always at the vertical middle of the comic area */
+.side-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 4;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  font-size: 1.9rem;
+  line-height: 1;
+  background: var(--paper-light);
+  background: color-mix(in srgb, var(--paper-light) 90%, transparent);
+  box-shadow: 0 3px 12px #0004;
+}
+.side-prev { left: 4px; }
+.side-next { right: 4px; }
+.side-arrow:active:not(:disabled) { transform: translateY(-50%) scale(.95); }
+
+/* Star (save) and + (add to collection) at the top right of the strip */
+.frame-actions { position: absolute; top: 4px; right: 4px; z-index: 3; display: flex; gap: 4px; }
+.frame-actions button {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #d9d0c1;
+  border-radius: 50%;
+  background: #fffdf9e6;
+  color: #6b4a2f;
+  font-size: 1.05rem;
+  line-height: 1;
+  opacity: .92;
+}
+.frame-actions button:hover:not(:disabled) { background: #fff; border-color: #d9941a; opacity: 1; }
+.frame-actions button[aria-pressed="true"] { color: #c47a00; border-color: #d9941a; opacity: 1; }
+
+/* Story arc list, collection menu and manager */
+.arcs-filter-row { padding: 10px 18px; border-bottom: 1px solid var(--line); }
+.arcs-filter-row input, .tools-menu input {
+  width: 100%;
+  padding: 9px 11px;
+  color: var(--ink);
+  background: var(--input-bg);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.arc-list { max-height: min(62dvh, 520px); overflow-y: auto; overscroll-behavior: contain; padding: 4px 12px 12px; }
+.arc-year { position: sticky; top: 0; z-index: 1; padding: 8px 6px 4px; background: var(--paper-light); color: var(--accent-text); font-size: .78rem; font-weight: bold; letter-spacing: .06em; text-transform: uppercase; }
+.arc-title { display: block; line-height: 1.35; overflow-wrap: anywhere; }
+.arc-range { display: block; margin-top: 2px; color: var(--muted); font-size: .8rem; }
+.arc-row.current { border-color: var(--accent); }
+
+.menu-form { display: flex; gap: 6px; margin-top: 4px; }
+.menu-form button { width: auto; flex: none; min-height: 0; padding: 7px 12px; }
+.menu-error { min-height: 1.1em; padding: 0 4px; color: var(--accent-text); font-size: .82rem; }
+
+.library-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
+.library-bar select { flex: 1 1 180px; min-width: 0; min-height: 38px; padding: 6px 8px; color: var(--ink); background: var(--input-bg); border: 1px solid var(--line); border-radius: 9px; }
+.library-bar button { min-height: 38px; padding: 6px 12px; }
+.library-form { display: flex; gap: 6px; margin-bottom: 8px; }
+.library-form input { flex: 1; min-width: 0; padding: 9px 11px; color: var(--ink); background: var(--input-bg); border: 1px solid var(--line); border-radius: 9px; }
+
+/* Extra tools menu (slideshow, text, magnifier, arcs, collections) *//* Extra tools menu (save, slideshow, text, magnifier) */
 .tools-menu {
   position: fixed;
   z-index: 35;
@@ -246,6 +302,8 @@ main { flex: 1 0 auto; min-height: 0; display: flex; flex-direction: column; gap
 
 .tools-menu-title { padding: 2px 6px 6px; font-size: .74rem; font-weight: bold; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-text); }
 .tools-menu button { width: 100%; min-height: 38px; padding: 8px 12px; text-align: left; font-size: .95rem; }
+.tools-menu a { display: flex; align-items: center; min-height: 38px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--paper-light); color: var(--ink); font-size: .95rem; text-decoration: none; }
+.tools-menu a:hover { background: var(--hover); border-color: var(--hover-line); }
 
 /* Small badges showing which extra tools are on */
 .tool-chips { position: absolute; top: 6px; left: 6px; z-index: 3; display: flex; flex-wrap: wrap; gap: 6px; max-width: calc(100% - 12px); }
@@ -614,7 +672,7 @@ footer a { color: var(--accent-text); }
 
     <div class="header-actions">
       <button id="searchToggle" class="search-toggle primary" type="button"
-              aria-haspopup="dialog" aria-expanded="false" title="Search, jump to a date, or see favorites (F)">
+              aria-haspopup="dialog" aria-expanded="false" title="Search, jump to a date, or see saved strips (F)">
         <span aria-hidden="true">⌕</span> Search &amp; jump
       </button>
     </div>
@@ -622,9 +680,16 @@ footer a { color: var(--accent-text); }
 
   <main>
     <section class="comic-stage" id="comicStage" aria-label="Comic strip">
+      <button id="previousButton" class="side-arrow side-prev" type="button" aria-label="Previous day" title="Previous day (Left arrow)">‹</button>
+      <button id="nextButton" class="side-arrow side-next" type="button" aria-label="Next day" title="Next day (Right arrow)">›</button>
+
       <div class="comic-frame" id="comicFrame" hidden>
         <img id="comicImage" alt="Calvin and Hobbes comic strip" referrerpolicy="no-referrer"
              title="Click to enlarge">
+        <div class="frame-actions">
+          <button id="starButton" type="button" aria-pressed="false" aria-label="Save this strip" title="Save this strip (S)">☆</button>
+          <button id="collectButton" type="button" aria-haspopup="true" aria-expanded="false" aria-pressed="false" aria-label="Add to a collection" title="Add to a collection (C)">＋</button>
+        </div>
       </div>
       <div class="tool-chips" id="toolChips"></div>
       <div id="comicMessage" role="status" aria-live="polite"></div>
@@ -634,30 +699,27 @@ footer a { color: var(--accent-text); }
       <div id="textBody"></div>
     </section>
 
-    <div class="control-panel" id="controlPanel" data-layout="two">
-      <nav class="control-group" aria-label="Comic navigation">
-        <button id="previousButton" type="button" title="Previous day (Left arrow)">← Previous</button>
-        <button id="nextButton" type="button" title="Next day (Right arrow)">Next →</button>
+    <div class="control-panel" id="controlPanel">
+      <div class="control-group" role="group" aria-label="Controls">
         <button id="randomButton" type="button" title="Random strip (R)">Random</button>
         <button id="homeButton" type="button" title="Back to the strip shown when the page opened (H)">Today’s strip</button>
-      </nav>
-
-      <div class="control-group" role="group" aria-label="More controls">
-        <button id="prevArcButton" class="tool" type="button" title="Start of this story arc, or the one before it ([)">◀ Arc</button>
-        <button id="nextArcButton" class="tool" type="button" title="Start of the next story arc (])">Arc ▶</button>
-        <button id="enlargeButton" class="tool" type="button" title="Enlarge (or click the strip)">Enlarge</button>
-        <button id="toolsButton" class="tool" type="button" aria-haspopup="true" aria-expanded="false" title="Save, slideshow, text and magnifier">⚙ Tools</button>
-        <button id="linkButton" class="tool" type="button" title="Copy a link to this strip" hidden>🔗 Copy link</button>
+        <button id="enlargeButton" type="button" title="Enlarge (or click the strip)">Enlarge</button>
+        <button id="toolsButton" type="button" aria-haspopup="true" aria-expanded="false" title="Slideshow, text, magnifier, story arcs and more">⚙ Tools</button>
+        <button id="linkButton" type="button" title="Copy a link to this strip" hidden>🔗 Copy link</button>
       </div>
     </div>
 
     <div class="tools-menu" id="toolsMenu" role="group" aria-label="Extra tools" hidden>
       <div class="tools-menu-title">Extra tools</div>
-      <button id="favoriteButton" type="button" aria-pressed="false" title="Save this strip to your favorites (S)">☆ Save</button>
       <button id="playButton" type="button" aria-pressed="false" title="Slideshow: next day every few seconds (P)">▶ Play</button>
       <button id="textButton" type="button" aria-pressed="false" title="Show the dialogue and description (T)">Text</button>
       <button id="magnifyButton" type="button" aria-pressed="false" title="Magnifier: hover or drag over the strip to enlarge a spot. Scroll or +/− changes the zoom (M)">🔍 Magnifier</button>
+      <button id="arcsButton" type="button" title="Browse every story arc">📖 Story arcs…</button>
+      <button id="libraryOpenButton" type="button" title="Your saved strips and collections">★ Saved &amp; collections…</button>
+      <a id="goComicsLink" href="https://www.gocomics.com/calvinandhobbes/" target="_blank" rel="noopener noreferrer" title="Opens GoComics in a new tab. Their archive of older strips needs a GoComics membership.">↗ This date on GoComics</a>
     </div>
+
+    <div class="tools-menu collect-menu" id="collectMenu" role="group" aria-label="Add to a collection" hidden></div>
   </main>
 
   <footer>
@@ -684,7 +746,7 @@ footer a { color: var(--accent-text); }
         <input id="datePicker" type="date" min="1985-11-18" max="1995-12-31">
       </label>
       <button id="randomSundayButton" type="button" title="A random Sunday strip">Random Sunday</button>
-      <button id="favoritesButton" type="button">★ Favorites (0)</button>
+      <button id="libraryButton" type="button">★ Saved &amp; collections (0)</button>
       <label class="arc-field">
         Story arc
         <select id="arcSelect"><option value="">Choose a story arc to jump to where it starts…</option></select>
@@ -744,12 +806,13 @@ footer a { color: var(--accent-text); }
         <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Start of the previous / next story arc</dd>
         <dt><kbd>R</kbd></dt><dd>Random strip</dd>
         <dt><kbd>H</kbd></dt><dd>Back to today’s strip</dd>
-        <dt><kbd>F</kbd></dt><dd>Search &amp; jump (dates, story arcs, favorites)</dd>
+        <dt><kbd>F</kbd></dt><dd>Search &amp; jump (dates, story arcs, saved strips)</dd>
       </dl>
 
       <h3>Tools</h3>
       <dl class="shortcut-list">
-        <dt><kbd>S</kbd></dt><dd>Save or unsave this strip</dd>
+        <dt><kbd>S</kbd></dt><dd>Save or unsave this strip (the ☆ on the strip)</dd>
+        <dt><kbd>C</kbd></dt><dd>Add this strip to a collection (the ＋ on the strip)</dd>
         <dt><kbd>T</kbd></dt><dd>Show or hide the dialogue text</dd>
         <dt><kbd>P</kbd> or <kbd>Space</kbd></dt><dd>Play or pause the slideshow</dd>
         <dt><kbd>M</kbd></dt><dd>Magnifier on or off</dd>
@@ -758,8 +821,22 @@ footer a { color: var(--accent-text); }
         <dt><kbd>?</kbd></dt><dd>Show or hide this list</dd>
       </dl>
 
-      <p class="help-note">Click the strip to enlarge it; the arrow keys still change the day while it’s enlarged. On a touch screen, swipe left or right to change the day.</p>
+      <p class="help-note">Use the ‹ › buttons beside the strip to change the day. Click the strip to enlarge it; the arrow keys still change the day while it’s enlarged. On a touch screen, swipe left or right to change the day.</p>
     </div>
+  </section>
+</div>
+
+<!-- Story arcs list -->
+<div class="help-overlay" id="arcsOverlay" hidden>
+  <section class="help-panel" role="dialog" aria-modal="true" aria-labelledby="arcsTitle">
+    <div class="search-panel-header">
+      <h2 id="arcsTitle">Story arcs</h2>
+      <button id="closeArcs" class="close-search" type="button" aria-label="Close">×</button>
+    </div>
+    <div class="arcs-filter-row">
+      <input id="arcsFilter" type="search" placeholder="Filter, e.g. “snow”, “1990”, “Rosalyn”…" autocomplete="off" aria-label="Filter story arcs">
+    </div>
+    <div class="arc-list" id="arcsList"></div>
   </section>
 </div>
 
@@ -806,7 +883,8 @@ footer a { color: var(--accent-text); }
   const SLIDE_MS = 8000;        // slideshow: time per strip
   const MAX_UPSCALE = 3;        // how far small images may be enlarged to fill the screen
   const LIGHTBOX_MAX_UPSCALE = 4;
-  const FAVORITES_KEY = "ch-archive-favorites";
+  const FAVORITES_KEY = "ch-archive-favorites";   // older versions: a plain list of saved dates
+  const DATA_KEY = "ch-archive-data-v2";          // saved strips + collections
 
   /* ================= ELEMENTS ================= */
 
@@ -824,11 +902,17 @@ footer a { color: var(--accent-text); }
   const previousButton = $("previousButton");
   const nextButton = $("nextButton");
   const homeButton = $("homeButton");
-  const favoriteButton = $("favoriteButton");
+  const starButton = $("starButton");
+  const collectButton = $("collectButton");
+  const collectMenu = $("collectMenu");
   const playButton = $("playButton");
   const textButton = $("textButton");
-  const prevArcButton = $("prevArcButton");
-  const nextArcButton = $("nextArcButton");
+  const arcsButton = $("arcsButton");
+  const libraryOpenButton = $("libraryOpenButton");
+  const goComicsLink = $("goComicsLink");
+  const arcsOverlay = $("arcsOverlay");
+  const arcsFilter = $("arcsFilter");
+  const arcsList = $("arcsList");
 
   const searchOverlay = $("searchOverlay");
   const searchToggle = $("searchToggle");
@@ -839,7 +923,7 @@ footer a { color: var(--accent-text); }
   const searchStatus = $("searchStatus");
   const searchResults = $("searchResults");
   const datePicker = $("datePicker");
-  const favoritesButton = $("favoritesButton");
+  const libraryButton = $("libraryButton");
   const arcSelect = $("arcSelect");
   const magnifyButton = $("magnifyButton");
   const linkButton = $("linkButton");
@@ -854,7 +938,6 @@ footer a { color: var(--accent-text); }
   const helpButton = $("helpButton");
   const toolsButton = $("toolsButton");
   const toolsMenu = $("toolsMenu");
-  const controlPanel = $("controlPanel");
   const toolChips = $("toolChips");
 
   let currentDate = MIN_DATE;
@@ -863,7 +946,7 @@ footer a { color: var(--accent-text); }
   let searchToken = 0;
   let lastFocusedElement = null;
   let charactersPopulated = false;
-  let favoritesShown = false;
+  let libraryShown = false;
   let natW = 0;                  // natural size of the strip on screen
   let natH = 0;
 
@@ -999,10 +1082,10 @@ footer a { color: var(--accent-text); }
     return options[(occurrenceCount - 1) % options.length];
   }
 
-  /* ================= STORAGE (favorites) ================= */
+  /* ================= SAVED STRIPS & COLLECTIONS (data) ================= */
 
-  // Favorites are kept in localStorage. Some embedded frames block that, so a small cookie is tried next;
-  // if both are blocked, favorites last only until the page is closed.
+  // Everything is kept in localStorage. If the browser blocks it (some embedded frames do),
+  // it lasts only until the page closes, and the backup box in the manager is the way to keep it.
   const localStore = (() => {
     try {
       const probe = "__ch_probe__";
@@ -1014,69 +1097,136 @@ footer a { color: var(--accent-text); }
     }
   })();
 
-  const COOKIE_ATTRS = "; path=/; SameSite=None; Secure";
+  const storageKind = localStore ? "browser" : "none";
 
-  function cookiesWork() {
+  const SAVED = "saved"; // key of the built-in list; collections are keyed by their name
+
+  const cleanDates = list =>
+    [...new Set((Array.isArray(list) ? list : []).filter(date => typeof date === "string" && isValidArchiveDate(date)))].sort();
+
+  // Accepts the current format, or the older plain list of dates.
+  function normalizeLibrary(raw) {
+    const lib = { saved: [], collections: [] };
+    if (Array.isArray(raw)) {
+      lib.saved = cleanDates(raw);
+    } else if (raw && typeof raw === "object") {
+      lib.saved = cleanDates(raw.saved);
+      const seen = new Set();
+      for (const item of Array.isArray(raw.collections) ? raw.collections : []) {
+        const name = item && typeof item.name === "string" ? item.name.trim().slice(0, 40) : "";
+        if (!name || name.toLowerCase() === SAVED || seen.has(name.toLowerCase())) continue;
+        seen.add(name.toLowerCase());
+        lib.collections.push({ name, dates: cleanDates(item.dates) });
+      }
+    }
+    return lib;
+  }
+
+  function loadLibrary() {
     try {
-      document.cookie = "ch_probe=1; max-age=60" + COOKIE_ATTRS;
-      const ok = document.cookie.includes("ch_probe=1");
-      document.cookie = "ch_probe=; max-age=0" + COOKIE_ATTRS;
-      return ok;
+      if (!localStore) return { saved: [], collections: [] };
+      const current = localStore.getItem(DATA_KEY);
+      if (current) return normalizeLibrary(JSON.parse(current));
+      const older = localStore.getItem(FAVORITES_KEY);
+      return normalizeLibrary(older ? JSON.parse(older) : []);
     } catch (error) {
-      return false;
+      return { saved: [], collections: [] };
     }
   }
 
-  const cookieStore = localStore ? false : cookiesWork();
-  const storageKind = localStore ? "browser" : cookieStore ? "cookie" : "none";
+  let library = loadLibrary();
 
-  // Cookie form is compact (YYMMDD, all in the 1900s) so a few hundred favorites fit.
-  const toCookieDate = date => date.slice(2).replace(/-/g, "");
-  const fromCookieDate = text => `19${text.slice(0, 2)}-${text.slice(2, 4)}-${text.slice(4, 6)}`;
+  function saveLibrary() {
+    try { if (localStore) localStore.setItem(DATA_KEY, JSON.stringify(library)); } catch (error) { /* ignore */ }
+  }
 
-  function loadFavorites() {
-    try {
-      let list = [];
-      if (localStore) {
-        list = JSON.parse(localStore.getItem(FAVORITES_KEY) || "[]");
-      } else if (cookieStore) {
-        const match = document.cookie.match(/(?:^|;\s*)ch_favs=([^;]*)/);
-        list = match && match[1] ? match[1].split(".").filter(part => /^\d{6}$/.test(part)).map(fromCookieDate) : [];
-      }
-      return Array.isArray(list) ? [...new Set(list.filter(isValidArchiveDate))].sort() : [];
-    } catch (error) {
-      return [];
+  function listFor(key) {
+    if (key === SAVED) return library.saved;
+    const collection = library.collections.find(c => c.name === key);
+    return collection ? collection.dates : null;
+  }
+
+  const datesOf = key => listFor(key) || [];
+  const isSaved = date => library.saved.includes(date);
+  const collectionsContaining = date => library.collections.filter(c => c.dates.includes(date));
+
+  function toggleIn(key, date = currentDate) {
+    const list = listFor(key);
+    if (!list) return;
+    const index = list.indexOf(date);
+    if (index >= 0) list.splice(index, 1);
+    else { list.push(date); list.sort(); }
+    afterLibraryChange();
+  }
+
+  const toggleSaved = (date = currentDate) => toggleIn(SAVED, date);
+
+  // Checks a collection name; returns { name } or { error }.
+  function checkName(rawName, ignoreName) {
+    const name = String(rawName || "").trim().slice(0, 40);
+    if (!name) return { error: "Give the collection a name." };
+    const clash = name.toLowerCase() === SAVED ||
+      library.collections.some(c => c.name !== ignoreName && c.name.toLowerCase() === name.toLowerCase());
+    return clash ? { error: "You already have one with that name." } : { name };
+  }
+
+  function createCollection(rawName) {
+    const result = checkName(rawName);
+    if (result.error) return result;
+    library.collections.push({ name: result.name, dates: [] });
+    saveLibrary();
+    return result;
+  }
+
+  function renameCollection(oldName, rawName) {
+    const result = checkName(rawName, oldName);
+    if (result.error) return result;
+    const collection = library.collections.find(c => c.name === oldName);
+    if (collection) { collection.name = result.name; saveLibrary(); }
+    return result;
+  }
+
+  function deleteCollection(name) {
+    library.collections = library.collections.filter(c => c.name !== name);
+    saveLibrary();
+  }
+
+  const totalStrips = () => library.saved.length + library.collections.reduce((n, c) => n + c.dates.length, 0);
+
+  // Adds everything in `incoming` to what's already here (nothing is removed).
+  function mergeLibrary(incoming) {
+    const before = totalStrips();
+    library.saved = cleanDates([...library.saved, ...incoming.saved]);
+    for (const item of incoming.collections) {
+      const existing = library.collections.find(c => c.name.toLowerCase() === item.name.toLowerCase());
+      if (existing) existing.dates = cleanDates([...existing.dates, ...item.dates]);
+      else library.collections.push({ name: item.name, dates: item.dates.slice() });
     }
+    saveLibrary();
+    return totalStrips() - before;
   }
 
-  let favorites = loadFavorites();
-
-  function saveFavorites() {
-    try {
-      if (localStore) {
-        localStore.setItem(FAVORITES_KEY, JSON.stringify(favorites));
-      } else if (cookieStore) {
-        document.cookie = `ch_favs=${favorites.map(toCookieDate).join(".")}; max-age=31536000${COOKIE_ATTRS}`;
-      }
-    } catch (error) { /* ignore */ }
+  function afterLibraryChange() {
+    saveLibrary();
+    updateSavedUI();
+    if (libraryShown) renderLibrary();
+    if (isCollectMenuOpen()) renderCollectMenu();
   }
 
-  function isFavorite(date) {
-    return favorites.includes(date);
-  }
+  function updateSavedUI() {
+    const saved = isSaved(currentDate);
+    starButton.textContent = saved ? "★" : "☆";
+    starButton.setAttribute("aria-pressed", String(saved));
+    starButton.setAttribute("aria-label", saved ? "Remove from saved" : "Save this strip");
+    starButton.title = saved ? "Saved. Click to remove (S)" : "Save this strip (S)";
 
-  function toggleFavorite(date = currentDate) {
-    favorites = isFavorite(date) ? favorites.filter(d => d !== date) : [...favorites, date].sort();
-    saveFavorites();
-    updateFavoriteUI();
-    if (favoritesShown) renderFavorites();
-  }
+    const inCollections = collectionsContaining(currentDate);
+    collectButton.setAttribute("aria-pressed", String(inCollections.length > 0));
+    collectButton.title = inCollections.length
+      ? `In: ${inCollections.map(c => c.name).join(", ")}. Click to change (C)`
+      : "Add to a collection (C)";
 
-  function updateFavoriteUI() {
-    const saved = isFavorite(currentDate);
-    favoriteButton.textContent = saved ? "★ Saved" : "☆ Save";
-    favoriteButton.setAttribute("aria-pressed", String(saved));
-    favoritesButton.textContent = `★ Favorites (${favorites.length})`;
+    libraryButton.textContent = `★ Saved & collections (${library.saved.length})`;
     updateToolChips();
   }
 
@@ -1096,8 +1246,9 @@ footer a { color: var(--accent-text); }
     if (!natW || frame.hidden) return;
     const stagePad = cssPx("--stage-pad");
     const chrome = 2 * (cssPx("--frame-pad") + 1); // padding + 1px border on both sides
+    const gutter = window.innerWidth >= 700 ? 2 * 54 : 0; // room for the ‹ › buttons beside the strip
     const size = fitSize(
-      comicStage.clientWidth - 2 * stagePad - chrome,
+      comicStage.clientWidth - 2 * stagePad - chrome - gutter,
       comicStage.clientHeight - 2 * stagePad - chrome,
       natW, natH, MAX_UPSCALE
     );
@@ -1107,8 +1258,8 @@ footer a { color: var(--accent-text); }
   }
 
   if (typeof ResizeObserver === "function") new ResizeObserver(fitComic).observe(comicStage);
-  window.addEventListener("resize", () => { fitComic(); fitLightbox(); updateControlLayout(); closeToolsMenu(); });
-  window.addEventListener("orientationchange", () => setTimeout(() => { fitComic(); fitLightbox(); updateControlLayout(); }, 200));
+  window.addEventListener("resize", () => { fitComic(); fitLightbox(); closeToolsMenu(); closeCollectMenu(); });
+  window.addEventListener("orientationchange", () => setTimeout(() => { fitComic(); fitLightbox(); }, 200));
 
   /* ================= COMIC DISPLAY ================= */
 
@@ -1147,10 +1298,9 @@ footer a { color: var(--accent-text); }
     lightboxPrev.disabled = currentDate <= MIN_DATE;
     lightboxNext.disabled = currentDate >= MAX_DATE;
     lightboxCaption.textContent = formatDate(currentDate);
-    prevArcButton.disabled = !ARCS.some(arc => arc.start < currentDate);
-    nextArcButton.disabled = !ARCS.some(arc => arc.start > currentDate);
     dateHeading.textContent = formatDate(currentDate);
-    updateFavoriteUI();
+    goComicsLink.href = `https://www.gocomics.com/calvinandhobbes/${currentDate.replaceAll("-", "/")}`;
+    updateSavedUI();
   }
 
   // Keeps the address bar in step with the strip. Embedded frames often forbid this, so it can never break loading.
@@ -1272,7 +1422,6 @@ footer a { color: var(--accent-text); }
       if (token !== currentLoadToken) return;
       natW = probe.naturalWidth;
       natH = probe.naturalHeight;
-      updateControlLayout();
       image.src = source;
       frame.hidden = false;
       frame.classList.remove("loading");
@@ -1451,17 +1600,19 @@ footer a { color: var(--accent-text); }
   nextButton.addEventListener("click", () => moveDays(1));
   $("randomButton").addEventListener("click", goRandom);
   homeButton.addEventListener("click", goHome);
-  favoriteButton.addEventListener("click", () => toggleFavorite());
+  starButton.addEventListener("click", () => toggleSaved());
+  collectButton.addEventListener("click", event => { event.stopPropagation(); toggleCollectMenu(); });
   playButton.addEventListener("click", () => setPlaying(!playing));
   textButton.addEventListener("click", toggleText);
   magnifyButton.addEventListener("click", () => setMagnifier(!magnifying));
   linkButton.addEventListener("click", copyLink);
 
-  /* ================= TOOLS MENU, CONTROL LAYOUT, BADGES ================= */
+  /* ================= TOOLS MENU, COLLECTION MENU, STORY ARC LIST, BADGES ================= */
 
   const isToolsMenuOpen = () => !toolsMenu.hidden;
 
   function openToolsMenu() {
+    closeCollectMenu();
     toolsMenu.hidden = false;
     toolsButton.setAttribute("aria-expanded", "true");
     // Sit just above the Tools button, kept inside the window.
@@ -1482,28 +1633,183 @@ footer a { color: var(--accent-text); }
   }
 
   toolsButton.addEventListener("click", event => { event.stopPropagation(); toggleToolsMenu(); });
-  // Choosing a tool closes the menu, so the strip is clear to use it.
+  // Choosing an item closes the menu, so the strip is clear to use it.
   toolsMenu.addEventListener("click", event => {
-    if (event.target.closest && event.target.closest("button")) closeToolsMenu();
-  });
-  document.addEventListener("click", event => {
-    if (isToolsMenuOpen() && !toolsMenu.contains(event.target) && event.target !== toolsButton) closeToolsMenu();
+    if (event.target.closest && event.target.closest("button, a")) closeToolsMenu();
   });
 
-  // Wide daily strips leave spare height, so the buttons get two rows; tall Sunday strips and
-  // small windows get one row, which leaves more height for the comic.
-  function updateControlLayout() {
-    const wideStrip = natW && natH ? natW / natH >= 2.2 : true;
-    const roomy = window.innerWidth >= 700 && window.innerHeight >= 600;
-    controlPanel.dataset.layout = wideStrip && roomy ? "two" : "one";
+  // ----- "add to a collection" menu, opened from the + on the strip -----
+
+  function isCollectMenuOpen() { return !collectMenu.hidden; }
+
+  function positionCollectMenu() {
+    const rect = collectButton.getBoundingClientRect();
+    const width = collectMenu.offsetWidth;
+    collectMenu.style.top = (rect.bottom + 8) + "px";
+    collectMenu.style.bottom = "auto";
+    collectMenu.style.left = Math.max(8, Math.min(window.innerWidth - width - 8, rect.right - width)) + "px";
   }
+
+  function renderCollectMenu() {
+    collectMenu.replaceChildren();
+
+    const title = document.createElement("div");
+    title.className = "tools-menu-title";
+    title.textContent = "Add this strip to…";
+    collectMenu.appendChild(title);
+
+    const rows = [[SAVED, "★ Saved"], ...library.collections.map(c => [c.name, c.name])];
+    for (const [key, label] of rows) {
+      const inside = datesOf(key).includes(currentDate);
+      const row = document.createElement("button");
+      row.type = "button";
+      row.setAttribute("aria-pressed", String(inside));
+      row.textContent = `${inside ? "☑" : "☐"} ${label}`;
+      row.addEventListener("click", () => toggleIn(key));
+      collectMenu.appendChild(row);
+    }
+
+    const form = document.createElement("div");
+    form.className = "menu-form";
+    const input = document.createElement("input");
+    input.type = "text";
+    input.maxLength = 40;
+    input.placeholder = "New collection name…";
+    input.setAttribute("aria-label", "New collection name");
+    const create = document.createElement("button");
+    create.type = "button";
+    create.textContent = "Create";
+    const error = document.createElement("div");
+    error.className = "menu-error";
+
+    const submit = () => {
+      const result = createCollection(input.value);
+      if (result.error) { error.textContent = result.error; return; }
+      toggleIn(result.name); // puts this strip in the new collection and redraws the menu
+    };
+    create.addEventListener("click", submit);
+    input.addEventListener("keydown", event => {
+      if (event.key === "Enter") { event.preventDefault(); submit(); }
+    });
+
+    form.append(input, create);
+    collectMenu.append(form, error);
+
+    const done = document.createElement("button");
+    done.type = "button";
+    done.textContent = "Done";
+    done.addEventListener("click", closeCollectMenu);
+    collectMenu.appendChild(done);
+
+    if (isCollectMenuOpen()) positionCollectMenu();
+  }
+
+  function openCollectMenu() {
+    closeToolsMenu();
+    renderCollectMenu();
+    collectMenu.hidden = false;
+    collectButton.setAttribute("aria-expanded", "true");
+    positionCollectMenu();
+  }
+
+  function closeCollectMenu() {
+    collectMenu.hidden = true;
+    collectButton.setAttribute("aria-expanded", "false");
+  }
+
+  function toggleCollectMenu() {
+    if (isCollectMenuOpen()) closeCollectMenu();
+    else openCollectMenu();
+  }
+
+  // Clicking anywhere else closes whichever menu is open. (composedPath still knows where the
+  // click started even if the menu redrew itself while handling it.)
+  document.addEventListener("click", event => {
+    const path = event.composedPath ? event.composedPath() : [];
+    const within = element => path.includes(element) || (event.target && element.contains(event.target));
+    if (isToolsMenuOpen() && !within(toolsMenu) && !within(toolsButton)) closeToolsMenu();
+    if (isCollectMenuOpen() && !within(collectMenu) && !within(collectButton)) closeCollectMenu();
+  });
+
+  // ----- story arc list, opened from the Tools menu -----
+
+  let arcsReturnFocus = null;
+  const isArcsOpen = () => !arcsOverlay.hidden;
+
+  function renderArcList() {
+    const terms = arcsFilter.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const current = new Set(arcsFor(currentDate));
+    arcsList.replaceChildren();
+
+    let year = "";
+    let shown = 0;
+    for (const arc of ARCS) {
+      const haystack = `${arc.title} ${arc.description || ""} ${arc.start.slice(0, 4)}`.toLowerCase();
+      if (!terms.every(term => haystack.includes(term))) continue;
+
+      if (arc.start.slice(0, 4) !== year) {
+        year = arc.start.slice(0, 4);
+        const heading = document.createElement("div");
+        heading.className = "arc-year";
+        heading.textContent = year;
+        arcsList.appendChild(heading);
+      }
+
+      const row = document.createElement("button");
+      row.type = "button";
+      row.className = "result-item arc-row" + (current.has(arc) ? " current" : "");
+      row.title = arc.description || arc.title;
+
+      const name = document.createElement("span");
+      name.className = "arc-title";
+      name.textContent = shorten(arc.title, 140);
+      const range = document.createElement("span");
+      range.className = "arc-range";
+      range.textContent = formatRange(arc.start, arc.end);
+      row.append(name, range);
+
+      row.addEventListener("click", () => { closeArcs(); loadComic(arc.start); });
+      arcsList.appendChild(row);
+      shown++;
+    }
+
+    if (!shown) {
+      const empty = document.createElement("div");
+      empty.className = "empty-results";
+      empty.textContent = "No story arcs match that.";
+      arcsList.appendChild(empty);
+    }
+  }
+
+  function openArcs() {
+    closeToolsMenu();
+    arcsReturnFocus = document.activeElement;
+    arcsFilter.value = "";
+    renderArcList();
+    arcsOverlay.hidden = false;
+    arcsFilter.focus();
+  }
+
+  function closeArcs() {
+    arcsOverlay.hidden = true;
+    if (arcsReturnFocus && typeof arcsReturnFocus.focus === "function") arcsReturnFocus.focus();
+  }
+
+  arcsButton.addEventListener("click", openArcs);
+  $("closeArcs").addEventListener("click", closeArcs);
+  arcsOverlay.addEventListener("click", event => { if (event.target === arcsOverlay) closeArcs(); });
+  arcsFilter.addEventListener("input", renderArcList);
+
+  libraryOpenButton.addEventListener("click", () => {
+    openSearchPanel();
+    renderLibrary();
+  });
 
   // Badges on the strip show which tools are on, and clicking one turns it off.
   function updateToolChips() {
     toolChips.replaceChildren();
 
     const chips = [];
-    if (isFavorite(currentDate)) chips.push(["★ Saved", () => toggleFavorite()]);
     if (playing) chips.push(["⏸ Playing", () => setPlaying(false)]);
     if (magnifying) chips.push([`🔍 ×${ZOOM_LEVELS[zoomIndex]}`, () => setMagnifier(false)]);
 
@@ -1556,6 +1862,8 @@ footer a { color: var(--accent-text); }
 
     if (event.key === "Escape") {
       if (isHelpOpen()) closeHelp();
+      else if (isArcsOpen()) closeArcs();
+      else if (isCollectMenuOpen()) closeCollectMenu();
       else if (isToolsMenuOpen()) closeToolsMenu();
       else if (!lightbox.hidden) closeLightbox();
       else if (searchOpen) closeSearchPanel();
@@ -1570,9 +1878,10 @@ footer a { color: var(--accent-text); }
       return;
     }
 
-    // Keep Tab inside the search dialog while it's open.
-    if (event.key === "Tab" && searchOpen) {
-      const focusable = [...searchOverlay.querySelectorAll("button, input, select")]
+    // Keep Tab inside the search dialog or the story arc list while one is open.
+    const trapped = searchOpen ? searchOverlay : isArcsOpen() ? arcsOverlay : null;
+    if (event.key === "Tab" && trapped) {
+      const focusable = [...trapped.querySelectorAll("button, input, select")]
         .filter(el => !el.disabled && el.offsetParent !== null);
       if (!focusable.length) return;
       const first = focusable[0];
@@ -1593,7 +1902,7 @@ footer a { color: var(--accent-text); }
       return;
     }
 
-    if (typing || searchOpen || isHelpOpen() || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (typing || searchOpen || isHelpOpen() || isArcsOpen() || event.ctrlKey || event.metaKey || event.altKey) return;
 
     // Arrow keys also work with the enlarged view open, so you can page through strips.
     switch (event.key) {
@@ -1608,7 +1917,8 @@ footer a { color: var(--accent-text); }
     switch (event.key.toLowerCase()) {
       case "r": goRandom(); break;
       case "h": goHome(); break;
-      case "s": toggleFavorite(); break;
+      case "s": toggleSaved(); break;
+      case "c": toggleCollectMenu(); break;
       case "t": toggleText(); break;
       case "p": setPlaying(!playing); break;
       case "m": setMagnifier(!magnifying); break;
@@ -1694,7 +2004,7 @@ footer a { color: var(--accent-text); }
     if (isValidArchiveDate(datePicker.value)) {
       jumpTo(datePicker.value);
     } else {
-      favoritesShown = false;
+      libraryShown = false;
       searchStatus.textContent = "Pick a date between November 18, 1985 and December 31, 1995.";
     }
   });
@@ -1802,7 +2112,7 @@ footer a { color: var(--accent-text); }
           dataState = "ready";
           populateCharacters(records);
           refreshDetails();
-          if (favoritesShown) renderFavorites();
+          if (libraryShown) renderLibrary();
           return records;
         })
         .catch(error => {
@@ -1956,90 +2266,173 @@ footer a { color: var(--accent-text); }
     details.open = !!open;
 
     const summary = document.createElement("summary");
-    summary.textContent = "Back up or restore favorites";
+    summary.textContent = "Back up or restore saved strips and collections";
 
     const hint = document.createElement("p");
-    hint.textContent = "Copy this text somewhere safe. To restore your favorites (or move them to another device), paste it below and press Import.";
+    hint.textContent = "Copy this text somewhere safe. To restore it (or move it to another device), paste it below and press Import. A plain list of dates like 1990-05-14 1988-02-08 also works.";
 
     const output = document.createElement("textarea");
     output.readOnly = true;
-    output.rows = 2;
-    output.value = favorites.join(" ");
-    output.setAttribute("aria-label", "Your favorites as text");
+    output.rows = 3;
+    output.value = JSON.stringify(library);
+    output.setAttribute("aria-label", "Your saved strips and collections as text");
     output.addEventListener("focus", () => output.select());
 
     const input = document.createElement("textarea");
-    input.rows = 2;
-    input.placeholder = "Paste dates like 1990-05-14 1988-02-08 …";
-    input.setAttribute("aria-label", "Favorites to import");
+    input.rows = 3;
+    input.placeholder = "Paste a backup here…";
+    input.setAttribute("aria-label", "Backup to import");
 
     const button = document.createElement("button");
     button.type = "button";
     button.textContent = "Import";
     button.addEventListener("click", () => {
-      const found = (input.value.match(/\d{4}-\d{2}-\d{2}/g) || []).filter(isValidArchiveDate);
-      const added = found.filter(date => !favorites.includes(date));
-      if (added.length) {
-        favorites = [...new Set([...favorites, ...found])].sort();
-        saveFavorites();
-        updateFavoriteUI();
+      const text = input.value.trim();
+      let incoming = null;
+      try { incoming = normalizeLibrary(JSON.parse(text)); } catch (error) { incoming = null; }
+      if (!incoming || (!incoming.saved.length && !incoming.collections.length)) {
+        incoming = { saved: cleanDates(text.match(/\d{4}-\d{2}-\d{2}/g) || []), collections: [] };
       }
-      renderFavorites(true);
-      searchStatus.textContent = found.length
-        ? `Imported ${added.length} new favorite${added.length === 1 ? "" : "s"}.`
-        : "No valid dates were found in that text.";
+
+      const added = mergeLibrary(incoming);
+      afterLibraryChange();
+      renderLibrary(true);
+      searchStatus.textContent = incoming.saved.length || incoming.collections.length
+        ? `Imported ${added} new strip${added === 1 ? "" : "s"}.`
+        : "No dates or backup were found in that text.";
     });
 
     details.append(summary, hint, output, input, button);
     searchResults.appendChild(details);
   }
 
-  function renderFavorites(keepBackupOpen) {
-    favoritesShown = true;
+  // The manager for saved strips and collections, shown in the search window.
+  let libraryKey = SAVED;
+  let libraryForm = null;   // null | "new" | "rename"
+  let deleteArmed = false;  // the Delete button asks twice instead of using a pop-up
+
+  function renderLibrary(keepBackupOpen) {
+    libraryShown = true;
     searchResults.replaceChildren();
+    if (libraryKey !== SAVED && !library.collections.some(c => c.name === libraryKey)) libraryKey = SAVED;
+    const builtIn = libraryKey === SAVED;
 
-    const notes = {
-      browser: "",
-      cookie: " Saved in a cookie in this browser.",
-      none: " This page can’t save them here (the browser is blocking storage), so they’ll be forgotten when it closes. Use the backup below to keep them."
+    const bar = document.createElement("div");
+    bar.className = "library-bar";
+
+    const select = document.createElement("select");
+    select.setAttribute("aria-label", "Show saved strips or a collection");
+    const addOption = (value, label) => {
+      const option = document.createElement("option");
+      option.value = value;
+      option.textContent = label;
+      select.appendChild(option);
     };
-    const note = notes[storageKind];
+    addOption(SAVED, `★ Saved (${library.saved.length})`);
+    for (const c of library.collections) addOption(c.name, `${c.name} (${c.dates.length})`);
+    select.value = libraryKey;
+    select.addEventListener("change", () => {
+      libraryKey = select.value;
+      libraryForm = null;
+      deleteArmed = false;
+      renderLibrary();
+    });
+    bar.appendChild(select);
 
-    if (!favorites.length) {
-      searchStatus.textContent = "No favorites yet. Press ☆ Save under a strip to keep it here." + note;
+    const addButton = (label, handler, disabled) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = label;
+      button.disabled = !!disabled;
+      button.addEventListener("click", handler);
+      bar.appendChild(button);
+    };
+    addButton("New collection", () => { libraryForm = "new"; deleteArmed = false; renderLibrary(); });
+    addButton("Rename", () => { libraryForm = "rename"; deleteArmed = false; renderLibrary(); }, builtIn);
+    addButton(deleteArmed ? "Really delete?" : "Delete", () => {
+      if (!deleteArmed) { deleteArmed = true; renderLibrary(); return; }
+      deleteCollection(libraryKey);
+      libraryKey = SAVED;
+      deleteArmed = false;
+      afterLibraryChange();
+    }, builtIn);
+    searchResults.appendChild(bar);
+
+    if (libraryForm) {
+      const form = document.createElement("form");
+      form.className = "library-form";
+
+      const input = document.createElement("input");
+      input.type = "text";
+      input.maxLength = 40;
+      input.placeholder = libraryForm === "new" ? "Collection name…" : "New name…";
+      input.setAttribute("aria-label", libraryForm === "new" ? "New collection name" : "New name for this collection");
+      if (libraryForm === "rename") input.value = libraryKey;
+
+      const ok = document.createElement("button");
+      ok.type = "submit";
+      ok.textContent = "OK";
+      const cancel = document.createElement("button");
+      cancel.type = "button";
+      cancel.textContent = "Cancel";
+      cancel.addEventListener("click", () => { libraryForm = null; renderLibrary(); });
+
+      form.addEventListener("submit", event => {
+        event.preventDefault();
+        const result = libraryForm === "new" ? createCollection(input.value) : renameCollection(libraryKey, input.value);
+        if (result.error) { searchStatus.textContent = result.error; return; }
+        libraryKey = result.name;
+        libraryForm = null;
+        afterLibraryChange();
+      });
+
+      form.append(input, ok, cancel);
+      searchResults.appendChild(form);
+      setTimeout(() => input.focus(), 0);
+    }
+
+    const dates = datesOf(libraryKey);
+    const note = storageKind === "none"
+      ? " This page can’t save them here (the browser is blocking storage), so they’ll be forgotten when it closes. Use the backup below to keep them."
+      : "";
+
+    if (!dates.length) {
+      searchStatus.textContent = (builtIn
+        ? "Nothing saved yet. Press the ☆ at the top right of a strip."
+        : "This collection is empty. Press the ＋ at the top right of a strip to add it.") + note;
     } else {
-      searchStatus.textContent = `${favorites.length} favorite${favorites.length === 1 ? "" : "s"}.` + note;
+      searchStatus.textContent = `${builtIn ? "Saved" : libraryKey}: ${dates.length} strip${dates.length === 1 ? "" : "s"}.` + note;
+    }
 
-      for (const date of favorites) {
-        const record = recordsByDate.get(date);
-        const row = document.createElement("div");
-        row.className = "fav-row";
+    for (const date of dates) {
+      const record = recordsByDate.get(date);
+      const row = document.createElement("div");
+      row.className = "fav-row";
 
-        const excerptText = record ? snippet(record.description || record.transcript, [], 140) : "";
-        row.appendChild(buildResultButton(record, date, excerptText, []));
+      const excerptText = record ? snippet(record.description || record.transcript, [], 140) : "";
+      row.appendChild(buildResultButton(record, date, excerptText, []));
 
-        const remove = document.createElement("button");
-        remove.type = "button";
-        remove.className = "mini";
-        remove.textContent = "Remove";
-        remove.setAttribute("aria-label", "Remove " + formatDate(date) + " from favorites");
-        remove.addEventListener("click", () => toggleFavorite(date));
-        row.appendChild(remove);
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "mini";
+      remove.textContent = "Remove";
+      remove.setAttribute("aria-label", `Remove ${formatDate(date)} from ${builtIn ? "saved" : libraryKey}`);
+      remove.addEventListener("click", () => toggleIn(libraryKey, date));
+      row.appendChild(remove);
 
-        searchResults.appendChild(row);
-      }
+      searchResults.appendChild(row);
     }
 
     appendBackupTools(keepBackupOpen || storageKind === "none");
   }
 
-  favoritesButton.addEventListener("click", () => {
-    if (favoritesShown) {
-      favoritesShown = false;
+  libraryButton.addEventListener("click", () => {
+    if (libraryShown) {
+      libraryShown = false;
       searchResults.replaceChildren();
       searchStatus.textContent = "Pick a date above, or enter a word or phrase to search the archive.";
     } else {
-      renderFavorites();
+      renderLibrary();
     }
   });
 
@@ -2056,7 +2449,7 @@ footer a { color: var(--accent-text); }
       return;
     }
 
-    favoritesShown = false;
+    libraryShown = false;
     const token = ++searchToken;
     const selectedYear = searchYear.value;
     const selectedCharacter = searchCharacter.value;
@@ -2291,6 +2684,7 @@ footer a { color: var(--accent-text); }
       populateArcs();
       updateNavigation();
       showArcStatus();
+      if (isArcsOpen()) renderArcList();
     } catch (error) {
       console.warn("Using the built-in story arc list.", error);
     }
@@ -2308,8 +2702,6 @@ footer a { color: var(--accent-text); }
     if (next) loadComic(next.start);
   }
 
-  prevArcButton.addEventListener("click", goPrevArc);
-  nextArcButton.addEventListener("click", goNextArc);
 
   /* ================= MAGNIFIER ================= */
 
