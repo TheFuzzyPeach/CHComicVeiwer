@@ -1,0 +1,57 @@
+name: Update GoComics image index
+
+on:
+  workflow_dispatch:
+    inputs:
+      start_date:
+        description: 'First date to check (YYYY-MM-DD)'
+        required: true
+        default: '1985-11-18'
+        type: string
+      end_date:
+        description: 'Last date to check (YYYY-MM-DD)'
+        required: true
+        default: '1995-12-31'
+        type: string
+      only_missing:
+        description: 'Skip dates that already have an image URL (use this to resume)'
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  update-index:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install GoComics scraper
+        run: python -m pip install --upgrade comics
+
+      - name: Build image URL index
+        run: |
+          ARGS=(--start-date "${{ inputs.start_date }}" --end-date "${{ inputs.end_date }}")
+          if [ "${{ inputs.only_missing }}" = "true" ]; then ARGS+=(--only-missing); fi
+          python update_comics.py "${ARGS[@]}"
+
+      - name: Commit updated index
+        run: |
+          if git diff --quiet -- comics.json; then
+            echo "No changes to comics.json."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add comics.json
+          git commit -m "Update GoComics image URL index"
+          git push
