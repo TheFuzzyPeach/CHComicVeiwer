@@ -1,12 +1,6 @@
 
 #!/usr/bin/env python3
-"""Build/update the Calvin & Hobbes date -> original GoComics image URL index.
-
-Run from the repository root:
-  python update_comics.py
-  python update_comics.py --start-date 1990-01-01 --end-date 1990-12-31
-  python update_comics.py --only-missing
-"""
+"""Build/update the Calvin & Hobbes date -> GoComics image URL index."""
 
 from __future__ import annotations
 
@@ -27,6 +21,8 @@ URL_RE = re.compile(
     r"^https://(?:assets\.amuniversal\.com|featureassets\.gocomics\.com)/.+$",
     re.I,
 )
+
+SAVE_EVERY = 5
 
 
 def parse_date(value: str) -> date:
@@ -69,27 +65,20 @@ def main() -> int:
         description="Index original GoComics image URLs for Calvin & Hobbes."
     )
 
-    parser.add_argument(
-        "--start-date",
-        default=START_DEFAULT.isoformat(),
-    )
-
-    parser.add_argument(
-        "--end-date",
-        default=END_DEFAULT.isoformat(),
-    )
+    parser.add_argument("--start-date", default=START_DEFAULT.isoformat())
+    parser.add_argument("--end-date", default=END_DEFAULT.isoformat())
 
     parser.add_argument(
         "--only-missing",
         action="store_true",
-        help="Keep existing entries and retry dates without an entry.",
+        help="Skip dates that already have an indexed URL.",
     )
 
     parser.add_argument(
         "--delay",
         type=float,
         default=0.6,
-        help="Pause between GoComics requests (default: 0.6 seconds).",
+        help="Pause between dates (default: 0.6 seconds).",
     )
 
     args = parser.parse_args()
@@ -99,6 +88,9 @@ def main() -> int:
 
     if end < start:
         parser.error("--end-date must be on or after --start-date")
+
+    if args.delay < 0:
+        parser.error("--delay cannot be negative")
 
     try:
         import comics
@@ -118,6 +110,8 @@ def main() -> int:
     added = 0
     skipped = 0
     missing = 0
+    attempted = 0
+    stopped_by_error = False
 
     print(
         f"Indexing Calvin & Hobbes from {start} through {end} "
@@ -133,25 +127,27 @@ def main() -> int:
             skipped += 1
             continue
 
+        attempted += 1
+
         try:
-            # Explicitly request Playwright rather than relying on
-            # the library's automatic browser/request selection.
             strip = comics.search(
                 "calvinandhobbes",
                 date=key,
                 force_playwright=True,
             )
 
-            image_url = getattr(strip, "image_url", None)
+            # Important: use the retry method rather than the image_url
+            # property, which can fail during GoComics page loading.
+            image_url = strip.image_url_with_retries(
+                retries=3,
+                base_delay=1.0,
+            )
 
             if image_url and URL_RE.match(image_url):
                 index[key] = image_url
                 added += 1
 
-                print(
-                    f"[{number + 1}/{total}] {key}: found",
-                    flush=True,
-                )
+                print(f"[{number + 1}/{total}] {key}: found", flush=True)
 
             else:
                 missing += 1
@@ -170,29 +166,36 @@ def main() -> int:
                 "ComicsPlaywrightError",
             }:
                 print(
-                    f"GoComics request failed on {key} ({name}). "
-                    "Saving progress and stopping.",
+                    f"GoComics request failed on {key} "
+                    f"({name}: {exc}).",
                     file=sys.stderr,
                     flush=True,
                 )
 
-                save_index(index)
+                print("Saving progress before stopping.", flush=True)
+                stopped_by_error = True
                 break
 
             missing += 1
 
             print(
                 f"[{number + 1}/{total}] {key}: "
-                f"unavailable ({name})",
+                f"unavailable ({name}: {exc})",
                 flush=True,
             )
 
-        if (number + 1) % 25 == 0:
+        # Save frequently so interruptions lose less local progress.
+        if attempted % SAVE_EVERY == 0:
             save_index(index)
+            print(
+                f"Progress saved locally: {len(index)} URLs.",
+                flush=True,
+            )
 
         if args.delay > 0 and number + 1 < total:
             time.sleep(args.delay)
 
+    # Always save before returning, including when a browser error occurs.
     save_index(index)
 
     print()
@@ -202,10 +205,12 @@ def main() -> int:
     print(f"Already present: {skipped}")
     print(f"Unavailable in this run: {missing}")
 
-    print(
-        "If the run stopped due to a temporary GoComics issue, "
-        "wait before trying again with --only-missing."
-    )
+    if stopped_by_error:
+        print(
+            "The run stopped because of a temporary GoComics/browser error. "
+            "The workflow should commit this batch before stopping."
+        )
+        return 3
 
     return 0
 
