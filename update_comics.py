@@ -24,8 +24,7 @@ END_DEFAULT = date(1995, 12, 31)
 OUTPUT = Path("comics.json")
 
 URL_RE = re.compile(
-    r"^https://assets\.amuniversal\.com/[a-f0-9]+"
-    r"(?:\.[a-z0-9]+)?(?:\?.*)?$",
+    r"^https://(?:assets\.amuniversal\.com|featureassets\.gocomics\.com)/.+$",
     re.I,
 )
 
