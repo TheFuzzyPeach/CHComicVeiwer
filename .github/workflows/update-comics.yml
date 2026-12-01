@@ -40,7 +40,7 @@ jobs:
           python-version: '3.11'
 
       - name: Install GoComics scraper
-        run: python -m pip install --upgrade "comics>=0.9.5"
+        run: python -m pip install "comics==0.10.0"
 
       - name: Install Playwright browsers
         run: python -m playwright install --with-deps
@@ -75,6 +75,7 @@ jobs:
             ARGS=(
               --start-date "$batch_start"
               --end-date "$batch_end"
+              --delay 2
             )
 
             if [[ "$ONLY_MISSING" == "true" ]]; then
