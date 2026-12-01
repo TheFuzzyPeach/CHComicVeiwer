@@ -50,6 +50,31 @@ jobs:
       - name: Install Playwright browsers
         run: python -m playwright install --with-deps
 
+      # Diagnostic test: January 14 was previously indexed successfully.
+      - name: Test previously working GoComics date
+        run: |
+          python - <<'PY'
+          import comics
+
+          date = "1986-01-14"
+
+          print(f"Testing previously indexed date: {date}")
+
+          try:
+              strip = comics.search(
+                  "calvinandhobbes",
+                  date=date,
+                  force_playwright=True,
+              )
+
+              print("SUCCESS")
+              print("Image URL:", strip.image_url)
+
+          except Exception as error:
+              print("FAILED")
+              print(type(error).__name__, str(error))
+          PY
+
       - name: Process archive in batches and commit progress
         env:
           START_DATE: ${{ inputs.start_date }}
