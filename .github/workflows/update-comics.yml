@@ -42,6 +42,11 @@ jobs:
       - name: Install GoComics scraper
         run: python -m pip install --upgrade "comics==0.9.5"
 
+      - name: Verify GoComics scraper version
+        run: |
+          python -c "from importlib.metadata import version; print('Installed comics version:', version('comics'))"
+          python -m pip show comics
+
       - name: Install Playwright browsers
         run: python -m playwright install --with-deps
 
@@ -53,7 +58,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
@@ -96,8 +100,7 @@ jobs:
               echo "No changes to commit for this batch."
             fi
 
-            # Stop after committing if the scraper encountered a
-            # temporary browser or GoComics blocking error.
+            # Stop after committing if the scraper encountered an error.
             if [[ "$RUN_STATUS" -ne 0 ]]; then
               echo "Batch stopped with exit code $RUN_STATUS."
               echo "Progress from this batch has been committed."
