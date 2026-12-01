@@ -138,10 +138,7 @@ def main() -> int:
 
             # Important: use the retry method rather than the image_url
             # property, which can fail during GoComics page loading.
-            image_url = strip.image_url_with_retries(
-                retries=3,
-                base_delay=1.0,
-            )
+            image_url = strip.image_url
 
             if image_url and URL_RE.match(image_url):
                 index[key] = image_url
