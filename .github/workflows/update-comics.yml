@@ -40,7 +40,7 @@ jobs:
           python-version: '3.11'
 
       - name: Install GoComics scraper
-        run: python -m pip install --upgrade "comics>=0.9.5"
+        run: python -m pip install --upgrade "comics==0.9.5"
 
       - name: Install Playwright browsers
         run: python -m playwright install --with-deps
