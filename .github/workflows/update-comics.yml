@@ -9,15 +9,17 @@ on:
         required: true
         default: '1985-11-18'
         type: string
+
       end_date:
         description: 'Last date to check (YYYY-MM-DD)'
         required: true
         default: '1995-12-31'
         type: string
+
       only_missing:
-        description: 'Skip dates that already have an image URL (use this to resume)'
+        description: 'Skip dates that already have an image URL'
         required: true
-        default: false
+        default: true
         type: boolean
 
 permissions:
@@ -27,6 +29,7 @@ jobs:
   update-index:
     runs-on: ubuntu-latest
     timeout-minutes: 360
+
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -37,25 +40,72 @@ jobs:
           python-version: '3.11'
 
       - name: Install GoComics scraper
-        run: python -m pip install --upgrade comics
+        run: python -m pip install --upgrade "comics>=0.9.5"
 
       - name: Install Playwright browsers
         run: python -m playwright install --with-deps
 
-      - name: Build image URL index
+      - name: Process archive in batches and commit progress
+        env:
+          START_DATE: ${{ inputs.start_date }}
+          END_DATE: ${{ inputs.end_date }}
+          ONLY_MISSING: ${{ inputs.only_missing }}
+        shell: bash
         run: |
-          ARGS=(--start-date "${{ inputs.start_date }}" --end-date "${{ inputs.end_date }}")
-          if [ "${{ inputs.only_missing }}" = "true" ]; then ARGS+=(--only-missing); fi
-          python update_comics.py "${ARGS[@]}"
+          set -euo pipefail
 
-      - name: Commit updated index
-        run: |
-          if git diff --quiet -- comics.json; then
-            echo "No changes to comics.json."
-            exit 0
-          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add comics.json
-          git commit -m "Update GoComics image URL index"
-          git push
+
+          batch_start="$START_DATE"
+
+          while [[ "$batch_start" < "$END_DATE" || "$batch_start" == "$END_DATE" ]]; do
+
+            batch_end=$(date -u -d "$batch_start + 29 days" +%F)
+
+            if [[ "$batch_end" > "$END_DATE" ]]; then
+              batch_end="$END_DATE"
+            fi
+
+            echo ""
+            echo "======================================"
+            echo "Processing $batch_start through $batch_end"
+            echo "======================================"
+
+            ARGS=(
+              --start-date "$batch_start"
+              --end-date "$batch_end"
+            )
+
+            if [[ "$ONLY_MISSING" == "true" ]]; then
+              ARGS+=(--only-missing)
+            fi
+
+            set +e
+            python update_comics.py "${ARGS[@]}"
+            RUN_STATUS=$?
+            set -e
+
+            # Commit this batch even if the scraper encountered an error.
+            if ! git diff --quiet -- comics.json; then
+              git add comics.json
+              git commit -m "Update GoComics index: $batch_start to $batch_end"
+              git push
+            else
+              echo "No changes to commit for this batch."
+            fi
+
+            # Stop after committing if the scraper encountered a
+            # temporary browser or GoComics blocking error.
+            if [[ "$RUN_STATUS" -ne 0 ]]; then
+              echo "Batch stopped with exit code $RUN_STATUS."
+              echo "Progress from this batch has been committed."
+              exit "$RUN_STATUS"
+            fi
+
+            batch_start=$(date -u -d "$batch_end + 1 day" +%F)
+
+          done
+
+          echo ""
+          echo "All requested date batches completed."
